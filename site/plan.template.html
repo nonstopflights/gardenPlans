@@ -1,0 +1,369 @@
+<title>Elchert Garden Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<style>
+/* Layout: a drafting sheet. Title block on top, the plan as the hero, bed schedule below. */
+:root{
+  --paper:#f3f4f2; --sheet:#ffffff; --ink:#1c211f; --ink-2:#5a635f; --ink-3:#8b938f;
+  --line:#d3d8d5; --bed:#e3e7e4; --bed-stroke:#2a312d; --plant:#8a9a90; --plant-2:#b9c4bd;
+  --path:#cfc9c2; --accent:#2e6a4e; --accent-soft:#d6e6dd; --accent-ink:#ffffff;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --r:6px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#111413; --sheet:#181c1a; --ink:#e3e8e5; --ink-2:#a0aaa5; --ink-3:#6f7873;
+  --line:#2e3532; --bed:#252b28; --bed-stroke:#cbd3ce; --plant:#5d6f64; --plant-2:#38443d;
+  --path:#4a4540; --accent:#7cc79f; --accent-soft:#1f3a2c; --accent-ink:#0c1410; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#111413; --sheet:#181c1a; --ink:#e3e8e5; --ink-2:#a0aaa5; --ink-3:#6f7873;
+  --line:#2e3532; --bed:#252b28; --bed-stroke:#cbd3ce; --plant:#5d6f64; --plant-2:#38443d;
+  --path:#4a4540; --accent:#7cc79f; --accent-soft:#1f3a2c; --accent-ink:#0c1410; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(22px,3.2vw,30px);letter-spacing:.01em;margin:0;text-wrap:balance}
+.meta{font-family:var(--mono);font-size:12px;color:var(--ink-2);display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px}
+.stats{display:grid;grid-template-columns:repeat(4,auto);gap:6px 22px;font-family:var(--display)}
+@media (max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}}
+.stat b{display:block;font-family:var(--mono);font-weight:500;font-size:20px;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat span{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;gap:2px;background:var(--paper)}
+.seg button,.chip{font-family:var(--display);font-size:13px;letter-spacing:.03em;border:0;background:transparent;color:var(--ink-2);padding:6px 12px;border-radius:999px;cursor:pointer;min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--sheet)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line)}
+.chip[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);background:var(--paper)}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.plan{position:relative;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+svg#plan{display:block;width:100%;min-width:760px;height:auto;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+/* drawing classes */
+.fence{fill:none;stroke:var(--ink-2);stroke-width:1.3;vector-effect:non-scaling-stroke}
+.fence-post{fill:var(--ink-2)}
+.bed{fill:var(--bed);stroke:var(--bed-stroke);stroke-width:1.4;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .25s ease}
+.bed:hover{fill:var(--accent-soft)}
+.bed.sel{fill:var(--accent);stroke:var(--accent)}
+.bldg{fill:var(--sheet);stroke:var(--bed-stroke);stroke-width:1.6;vector-effect:non-scaling-stroke;cursor:pointer}
+.bldg.sel{fill:var(--accent-soft);stroke:var(--accent)}
+.glass{fill:none;stroke:var(--ink-3);stroke-width:.8;vector-effect:non-scaling-stroke}
+.door{stroke:var(--bed-stroke);stroke-width:3;vector-effect:non-scaling-stroke}
+.brick{fill:var(--path);stroke:var(--ink-3);stroke-width:.6;vector-effect:non-scaling-stroke}
+.shrub{fill:var(--plant-2);stroke:var(--plant);stroke-width:1;vector-effect:non-scaling-stroke}
+.tree{fill:var(--plant-2);stroke:var(--plant);stroke-width:1.1;vector-effect:non-scaling-stroke}
+.tree-c{fill:var(--plant)}
+.giant{fill:var(--plant);stroke:var(--plant);opacity:.55;stroke-width:1;vector-effect:non-scaling-stroke}
+.island{fill:var(--path);fill-opacity:.55;stroke:var(--ink-3);stroke-width:.8;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+.work{fill:none;stroke:var(--ink-3);stroke-width:.9;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
+.bin{fill:var(--path);stroke:var(--ink-2);stroke-width:1;vector-effect:non-scaling-stroke}
+.dim{stroke:var(--ink-2);stroke-width:.9;vector-effect:non-scaling-stroke;fill:none}
+.dimtick{stroke:var(--ink-2);stroke-width:1.2;vector-effect:non-scaling-stroke}
+.lbl{font-family:var(--display);fill:var(--ink-2);letter-spacing:.04em;pointer-events:none}
+.lbl.bedid{font-family:var(--mono);font-weight:500;fill:var(--ink)}
+.lbl.bedid.on{fill:var(--accent-ink)}
+.lbl.ctx{font-style:italic;fill:var(--ink-3)}
+.lbl.dimt{font-family:var(--mono);fill:var(--ink);paint-order:stroke;stroke:var(--sheet);stroke-width:.09;stroke-linejoin:round}
+.halo{paint-order:stroke;stroke:var(--sheet);stroke-width:.09;stroke-linejoin:round}
+.north path{fill:var(--ink)} .north circle{fill:none;stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.scale rect{stroke:var(--ink);stroke-width:1;vector-effect:non-scaling-stroke}
+#underlay{transition:opacity .35s ease}
+.scan-on .bed{fill:transparent}
+.scan-on .bed.sel{fill:var(--accent);fill-opacity:.35}
+.scan-on .shrub,.scan-on .tree,.scan-on .island,.scan-on .brick,.scan-on .bin{opacity:.0}
+.scan-on .bldg{fill:transparent}
+.scan-on .lbl.bedid{fill:#fff;paint-order:stroke;stroke:#000;stroke-width:.08;stroke-linejoin:round}
+.scan-on .lbl{paint-order:stroke;stroke:var(--sheet);stroke-width:.08;stroke-linejoin:round}
+#dims{transition:opacity .25s ease}
+.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:16px;align-items:start}
+@media (max-width:820px){.lower{grid-template-columns:1fr}}
+@media (max-width:480px){#sched th:nth-child(4),#sched td:nth-child(4){display:none}}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
+.eyebrow{font-family:var(--display);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);margin:0 0 6px}
+.detail h2{font-family:var(--mono);font-weight:500;font-size:28px;margin:0;line-height:1.1}
+.detail .sub{color:var(--ink-2);margin:2px 0 14px}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:0}
+.facts dt{font-family:var(--display);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.facts dd{margin:0;font-family:var(--mono);font-size:15px;font-variant-numeric:tabular-nums}
+.facts dd small{display:block;color:var(--ink-3);font-size:12px}
+.detail .note{margin:14px 0 0;color:var(--ink-2);font-size:14px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-family:var(--display);font-weight:500;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:13.5px;white-space:nowrap}
+td:first-child{font-weight:500}
+th.num,td.num{text-align:right}
+tbody tr{cursor:pointer;transition:background .2s ease}
+tbody tr:hover{background:var(--paper)}
+tbody tr.sel{background:var(--accent-soft)}
+tfoot td{font-weight:500;border-bottom:0;color:var(--ink)}
+.method{font-size:13px;color:var(--ink-2);max-width:75ch;margin:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Elchert Garden Plan</h1>
+      <div class="meta"><span>Willow Street, PA · 39.9° N</span><span>Scanned 5 Nov 2026 · Polycam LiDAR</span></div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <section class="sheet" aria-label="Garden plan drawing">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Orientation">
+        <button id="oBeds" aria-pressed="true">Beds square</button>
+        <button id="oNorth" aria-pressed="false">North up</button>
+      </div>
+      <div class="chips">
+        <button class="chip" id="tDims" aria-pressed="false">Dimensions</button>
+        <button class="chip" id="tScan" aria-pressed="false">Scan photo</button>
+      </div>
+    </div>
+    <div class="plan"><svg id="plan" role="img" aria-label="Top-down plan of the raised-bed garden" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  </section>
+
+  <div class="lower">
+    <section class="card detail" id="detail" aria-live="polite"></section>
+    <section class="card">
+      <p class="eyebrow">Bed schedule</p>
+      <div class="tablewrap"><table id="sched"><thead><tr><th>Bed</th><th>Row</th><th class="num">Size (ft)</th><th class="num">Size (m)</th><th class="num">Area</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+    </section>
+  </div>
+
+  <p class="method">Measured from a Polycam LiDAR scan and oriented to true north by matching the 31 m arborvitae row against aerial imagery (agreement within 1°). Bed sizes are outside rim dimensions, accurate to about ±4 in; rims stand about 18 in above grade. Areas are the scanned footprint of each bed, rounded corners included. Trees and buildings outside the scan are placed from the aerial photo and are approximate.</p>
+</div>
+
+<script>
+(()=>{
+// ---------- data (meters, bed-aligned frame: u → SE along the rows, v → NE toward the hedge) ----------
+const ROT_NORTH = 43.0;            // rotate drawing clockwise by this to put true north up
+const AXIS_BEARING = 43;            // long axis of every bed (NE–SW)
+const BEDS = [
+  {id:"A1",row:"A",u:-12.48,v:-11.09,L:2.35,W:1.30,a:2.65},
+  {id:"R", row:"A",u:-9.91, v:-10.95,d:1.15,a:1.04},
+  {id:"A2",row:"A",u:-7.22, v:-11.26,L:2.43,W:1.36,a:2.88},
+  {id:"A3",row:"A",u:-4.88, v:-11.31,L:2.52,W:1.31,a:2.88},
+  {id:"A4",row:"A",u:-2.44, v:-11.33,L:2.43,W:1.35,a:2.90},
+  {id:"A5",row:"A",u: 0.01, v:-11.31,L:2.06,W:1.20,a:2.29},
+  {id:"A6",row:"A",u: 2.36, v:-11.33,L:2.05,W:1.18,a:2.00},
+  {id:"B1",row:"B",u:-12.51,v:-14.85,L:2.35,W:1.33,a:2.77},
+  {id:"B2",row:"B",u:-7.28, v:-14.86,L:2.44,W:1.42,a:2.92},
+  {id:"B3",row:"B",u:-4.92, v:-14.81,L:2.41,W:1.32,a:2.87},
+  {id:"B4",row:"B",u:-2.51, v:-14.85,L:2.43,W:1.36,a:2.90},
+  {id:"B5",row:"B",u: 0.02, v:-14.75,L:2.01,W:1.15,a:2.17},
+  {id:"B6",row:"B",u: 2.40, v:-14.64,L:2.01,W:1.36,a:2.29},
+];
+const BLDG = {
+  greenhouse:{name:"Greenhouse",u0:-11.10,u1:-8.70,v0:-17.10,v1:-13.85,note:"Door faces NE onto the brick path and the round bed."},
+  shed:{name:"Shed",u0:-18.60,u1:-14.25,v0:-16.60,v1:-13.40,note:"Windows and double doors face NE; a single door on the SE side opens toward bed B1."},
+};
+const HEDGE_V = u => -8.75 - 0.0409*u;           // holly row centerline
+const FENCE_V = u => HEDGE_V(u) - 0.35;           // wire fence just inside the hollies
+const BACK_FENCE_V = -17.85, SE_FENCE_U = 10.0, NW_FENCE_U = -14.35;
+
+// ---------- helpers ----------
+const M2FT=3.28084, M2SQFT=10.7639;
+const ft1 = m => (m*M2FT).toFixed(1);
+const ftin = m => {let i=Math.round(m/0.0254), f=Math.floor(i/12), r=i-f*12; return `${f}′ ${r}″`;};
+const svgNS="http://www.w3.org/2000/svg";
+const el=(tag,attrs={},parent)=>{const e=document.createElementNS(svgNS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;};
+const X=u=>u, Y=v=>-v;   // world → svg
+
+const svg=document.getElementById('plan');
+const world=el('g',{id:'world'},svg);
+const under=el('g',{id:'underlay',opacity:0},world);
+const ground=el('g',{},world), planting=el('g',{},world), structs=el('g',{},world), beds=el('g',{},world), dims=el('g',{id:'dims',opacity:0},world);
+const labels=el('g',{},svg), dimLabels=el('g',{opacity:0},svg), overlay=el('g',{},svg);
+
+// scan underlay (rendered from the scan in this same frame: u −22…14, v −20…−4)
+el('image',{href:'data:image/webp;base64,__ORTHO__',x:-22,y:4,width:36,height:16,preserveAspectRatio:'none'},under);
+
+// ---------- context ----------
+// giant arborvitae row (starts just past the SE fence, runs 31 m ENE)
+for(let k=0;k<5;k++){const u=11.3+0.346*1.25*k, v=-8.9+0.938*1.25*k; el('circle',{class:'giant',cx:X(u),cy:Y(v),r:1.15},planting);}
+// shrub islands outside the NE fence
+el('ellipse',{class:'island',cx:X(-12.65),cy:Y(-7.05),rx:1.85,ry:1.15},planting);
+el('ellipse',{class:'island',cx:X(-7.35),cy:Y(-7.15),rx:1.6,ry:1.0},planting);
+[[-13.9,-7.0],[-12.9,-6.5],[-11.7,-7.3],[-13.2,-7.6],[-8.0,-7.0],[-6.8,-7.4],[-7.3,-6.6]].forEach(([u,v])=>el('circle',{class:'shrub',cx:X(u),cy:Y(v),r:.28},planting));
+
+// ---------- fences ----------
+const fpath=`M${X(NW_FENCE_U)},${Y(-13.40)} L${X(NW_FENCE_U)},${Y(FENCE_V(NW_FENCE_U))} L${X(SE_FENCE_U)},${Y(FENCE_V(SE_FENCE_U))} L${X(SE_FENCE_U)},${Y(BACK_FENCE_V)} L${X(-14.25)},${Y(BACK_FENCE_V)} L${X(-14.25)},${Y(-16.60)}`;
+el('path',{class:'fence',d:fpath},ground);
+// posts every ~2.4 m along NE fence
+for(let u=NW_FENCE_U;u<=SE_FENCE_U+0.01;u+=(SE_FENCE_U-NW_FENCE_U)/10) el('rect',{class:'fence-post',x:X(u)-.07,y:Y(FENCE_V(u))-.07,width:.14,height:.14},ground);
+
+// holly hedge: 14 plants
+for(let k=0;k<14;k++){const u=-8.1+1.3*k; el('circle',{class:'shrub',cx:X(u),cy:Y(HEDGE_V(u)+0.1),r:.52},planting);}
+// back border: arborvitae with hydrangeas between
+for(let k=0;k<9;k++){const u=-7.4+1.725*k; el('circle',{class:'tree',cx:X(u),cy:Y(-17.3),r:.5},planting); el('circle',{class:'tree-c',cx:X(u),cy:Y(-17.3),r:.07},planting);}
+for(let k=0;k<8;k++){const u=-7.4+1.725*(k+.5); el('circle',{class:'shrub',cx:X(u),cy:Y(-16.85),r:.34,'stroke-dasharray':'2 2'},planting);}
+
+// ---------- structures ----------
+const mkB=(key)=>{const b=BLDG[key];const g=el('g',{tabindex:0,role:'button','aria-label':b.name},structs);
+  const r=el('rect',{class:'bldg',x:X(b.u0),y:Y(b.v1),width:b.u1-b.u0,height:b.v1-b.v0},g); b.node=r; g.addEventListener('click',e=>{e.stopPropagation();select(key)}); g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(key)}}); return g;};
+const gh=mkB('greenhouse');
+for(let k=1;k<4;k++){el('line',{class:'glass',x1:X(-11.10),x2:X(-8.70),y1:Y(-13.85-0.8125*k),y2:Y(-13.85-0.8125*k)},gh);}
+el('line',{class:'glass',x1:X(-9.9),x2:X(-9.9),y1:Y(-13.85),y2:Y(-17.10)},gh);
+el('line',{class:'door',x1:X(-10.3),x2:X(-9.5),y1:Y(-13.85),y2:Y(-13.85)},gh);
+const sh=mkB('shed');
+el('line',{class:'door',x1:X(-16.05),x2:X(-14.75),y1:Y(-13.40),y2:Y(-13.40)},sh);       // double doors, NE wall
+el('line',{class:'door',x1:X(-14.25),x2:X(-14.25),y1:Y(-15.30),y2:Y(-16.05)},sh);       // single door, SE wall
+el('line',{class:'glass',x1:X(-18.1),x2:X(-17.3),y1:Y(-13.40),y2:Y(-13.40),'stroke-width':3},sh);
+el('line',{class:'glass',x1:X(-17.0),x2:X(-16.4),y1:Y(-13.40),y2:Y(-13.40),'stroke-width':3},sh);
+// brick path, greenhouse door → round bed
+for(let k=0;k<4;k++) el('rect',{class:'brick',x:X(-10.22),y:Y(-11.62-0.56*k),width:.64,height:.5,rx:.03},structs);
+// compost + work area at the SE end
+el('rect',{class:'work',x:X(6.4),y:Y(-9.75),width:3.35,height:7.8,rx:.2},structs);
+el('rect',{class:'bin',x:X(8.35),y:Y(-9.85),width:1.25,height:1.2},structs);
+el('rect',{class:'bin',x:X(8.35),y:Y(-11.1),width:1.25,height:1.2},structs);
+el('rect',{class:'bin',x:X(7.6),y:Y(-13.0),width:1.1,height:1.0,rx:.12},structs);   // dump cart
+el('rect',{class:'bin',x:X(6.65),y:Y(-15.2),width:.75,height:1.25,rx:.3},structs);  // wheelbarrow
+
+// ---------- beds ----------
+const bedNodes={}, bedLbl={};
+BEDS.forEach(b=>{
+  let node;
+  if(b.d){ node=el('circle',{class:'bed',cx:X(b.u),cy:Y(b.v),r:b.d/2},beds); }
+  else { node=el('rect',{class:'bed',x:X(b.u-b.W/2),y:Y(b.v+b.L/2),width:b.W,height:b.L,rx:.36,ry:.36},beds); }
+  node.setAttribute('tabindex',0); node.setAttribute('role','button');
+  node.setAttribute('aria-label', b.d?`Round bed, ${ft1(b.d)} feet across`:`Bed ${b.id}, ${ft1(b.L)} by ${ft1(b.W)} feet`);
+  node.addEventListener('click',e=>{e.stopPropagation();select(b.id)});
+  node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(b.id)}});
+  bedNodes[b.id]=node;
+});
+
+// ---------- dimensions (world lines; text placed upright in dimLabels) ----------
+const DIMS=[];
+function dim(u1,v1,u2,v2,off,text){ // off: perpendicular offset (m) of the dimension line
+  const dx=u2-u1, dy=v2-v1, len=Math.hypot(dx,dy), nx=-dy/len, ny=dx/len;
+  const a=[u1+nx*off,v1+ny*off], b=[u2+nx*off,v2+ny*off];
+  el('line',{class:'dim',x1:X(u1),y1:Y(v1),x2:X(a[0]),y2:Y(a[1]),'stroke-dasharray':'2 2'},dims);
+  el('line',{class:'dim',x1:X(u2),y1:Y(v2),x2:X(b[0]),y2:Y(b[1]),'stroke-dasharray':'2 2'},dims);
+  el('line',{class:'dim',x1:X(a[0]),y1:Y(a[1]),x2:X(b[0]),y2:Y(b[1])},dims);
+  [a,b].forEach(p=>el('line',{class:'dimtick',x1:X(p[0]-.18*(dx/len)-.18*nx),y1:Y(p[1]-.18*(dy/len)-.18*ny),x2:X(p[0]+.18*(dx/len)+.18*nx),y2:Y(p[1]+.18*(dy/len)+.18*ny)},dims));
+  const sg=off<0?-1:1; DIMS.push({u:(a[0]+b[0])/2+sg*nx*.42,v:(a[1]+b[1])/2+sg*ny*.42,text});
+}
+const A2=BEDS[2],A3=BEDS[3],A4=BEDS[4],B3=BEDS[9];
+dim(NW_FENCE_U,BACK_FENCE_V,SE_FENCE_U,BACK_FENCE_V,-0.95,`${ftin(SE_FENCE_U-NW_FENCE_U)} fence to fence`);
+dim(SE_FENCE_U,BACK_FENCE_V,SE_FENCE_U,FENCE_V(SE_FENCE_U),-0.75,ftin(FENCE_V(SE_FENCE_U)-BACK_FENCE_V));
+dim(A2.u-A2.W/2,A2.v+A2.L/2,A2.u+A2.W/2,A2.v+A2.L/2,0.55,ftin(A2.W));
+dim(A2.u+A2.W/2,A2.v-A2.L/2,A2.u+A2.W/2,A2.v+A2.L/2,-0.3,ftin(A2.L));
+dim(A3.u+A3.W/2,A3.v+A3.L/2,A4.u-A4.W/2,A3.v+A3.L/2,0.55,ftin((A4.u-A4.W/2)-(A3.u+A3.W/2)));
+dim(B3.u+B3.W/2+0.15,A3.v-A3.L/2,B3.u+B3.W/2+0.15,B3.v+B3.L/2,-0.01,ftin((A3.v-A3.L/2)-(B3.v+B3.L/2)));
+
+// ---------- labels (upright, repositioned on rotation) ----------
+const LBL=[];
+const addL=(u,v,text,cls,size)=>{const t=el('text',{class:'lbl '+(cls||''),'text-anchor':'middle','dominant-baseline':'central','font-size':size||.42},labels);t.textContent=text;LBL.push({t,u,v});return t;};
+BEDS.forEach(b=>{bedLbl[b.id]=addL(b.u,b.v,b.id,'bedid',b.d?.36:.48);});
+addL(-9.9,-15.45,'Greenhouse','halo',.36);
+addL(-16.42,-15.0,'Shed','halo',.42);
+addL(8.05,-15.75,'Carts','',.32);
+addL(7.35,-10.4,'Compost','halo',.32);
+addL(-0.3,-7.6,'Holly hedge','',.36);
+addL(-0.3,-18.35,'Arborvitae + hydrangea border','',.34);
+addL(-12.65,-5.5,'Shrub beds','',.34);
+addL(8.4,-5.75,'Giant arborvitae →','ctx',.36);
+addL(8.4,-6.27,'30–40 ft tall · 100 ft row to the ENE','ctx',.28);
+addL(-1.6,-5.2,'Lawn · house to the NE','ctx',.34);
+addL(-19.9,-15.0,'Woods','ctx',.36);
+addL(8.6,-19.15,'White pines','ctx',.36);
+DIMS.forEach(d=>{const t=el('text',{class:'lbl dimt','text-anchor':'middle','dominant-baseline':'central','font-size':.34},dimLabels);t.textContent=d.text;LBL.push({t,u:d.u,v:d.v});});
+
+// north arrow + scale bar live in overlay (upright, unrotated)
+const north=el('g',{class:'north'},overlay);
+el('circle',{r:.95},north);
+const nArrow=el('g',{},north);
+el('path',{d:'M0,-0.85 L0.32,0.35 L0,0.12 L-0.32,0.35 Z'},nArrow);
+const nT=el('text',{class:'lbl','text-anchor':'middle','dominant-baseline':'central','font-size':.42,y:-1.35,'font-weight':600},nArrow); nT.textContent='N';
+const scale=el('g',{class:'scale'},overlay);
+const FT=0.3048;
+for(let i=0;i<4;i++) el('rect',{x:i*5*FT,y:0,width:5*FT,height:.22,fill:i%2?'var(--sheet)':'var(--ink)'},scale);
+[0,10,20].forEach(f=>{const t=el('text',{class:'lbl',x:f*FT,y:.62,'text-anchor':'middle','font-size':.32},scale);t.textContent=f===20?'20 ft':String(f);});
+
+// ---------- orientation + layout ----------
+// points that bound everything drawn (incl. label room), used to fit the frame at any rotation
+const EXTENT=[[-21.6,-13.0],[-21.6,-16.9],[-18.6,-12.9],[-18.6,-17.0],[-15.0,-5.4],[-5.6,-5.5],[-6.4,-4.5],[1.5,-4.6],[14.4,-3.6],[14.4,-7.2],[11.8,-9.8],[11.0,-18.4],[10.4,-19.0],[9.9,-19.7],[-14.6,-19.8],[10.4,-19.8],[-15.2,-17.9]];
+let theta=0, target=0;
+function rot(u,v,th){const r=th*Math.PI/180,c=Math.cos(r),s=Math.sin(r),x=X(u),y=Y(v);return [x*c-y*s,x*s+y*c];}
+function layout(){
+  world.setAttribute('transform',`rotate(${theta})`);
+  const pts=EXTENT.map(([u,v])=>rot(u,v,theta));
+  let x0=Math.min(...pts.map(p=>p[0])),x1=Math.max(...pts.map(p=>p[0])),y0=Math.min(...pts.map(p=>p[1])),y1=Math.max(...pts.map(p=>p[1]));
+  const pad=.5; svg.setAttribute('viewBox',`${x0-pad} ${y0-pad} ${x1-x0+2*pad} ${y1-y0+2*pad+1.2}`);
+  LBL.forEach(o=>{const [x,y]=rot(o.u,o.v,theta);o.t.setAttribute('x',x);o.t.setAttribute('y',y);});
+  north.setAttribute('transform',`translate(${x1-1.2},${y1+0.15})`);
+  nArrow.setAttribute('transform',`rotate(${-ROT_NORTH+theta})`);
+  scale.setAttribute('transform',`translate(${x0+0.6},${y1+0.25})`);
+}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function animateTo(t){
+  target=t; if(reduce){theta=t;layout();return;}
+  const start=theta, t0=performance.now(), dur=650;
+  const step=now=>{const p=Math.min(1,(now-t0)/dur), e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2; theta=start+(target-start)*e; layout(); if(p<1)requestAnimationFrame(step);};
+  requestAnimationFrame(step);
+}
+const oBeds=document.getElementById('oBeds'), oNorth=document.getElementById('oNorth');
+oBeds.onclick=()=>{oBeds.setAttribute('aria-pressed','true');oNorth.setAttribute('aria-pressed','false');animateTo(0);};
+oNorth.onclick=()=>{oNorth.setAttribute('aria-pressed','true');oBeds.setAttribute('aria-pressed','false');animateTo(ROT_NORTH);};
+const tog=(btn,fn)=>btn.onclick=()=>{const on=btn.getAttribute('aria-pressed')!=='true';btn.setAttribute('aria-pressed',on);fn(on);};
+tog(document.getElementById('tDims'),on=>{dims.setAttribute('opacity',on?1:0);dimLabels.setAttribute('opacity',on?1:0);});
+tog(document.getElementById('tScan'),on=>{under.setAttribute('opacity',on?1:0);svg.classList.toggle('scan-on',on);});
+addEventListener('resize',layout);
+
+// ---------- stats ----------
+const total=BEDS.reduce((s,b)=>s+b.a,0);
+const stats=[[BEDS.length,'raised beds'],[`${Math.round(total*M2SQFT/10)*10}`,'sq ft growing'],[`${Math.round((SE_FENCE_U-NW_FENCE_U)*M2FT)} × ${Math.round((FENCE_V(SE_FENCE_U)-BACK_FENCE_V)*M2FT)}`,'ft enclosure'],['NE–SW','bed long axis']];
+document.getElementById('stats').innerHTML=stats.map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+
+// ---------- schedule table ----------
+const tb=document.querySelector('#sched tbody');
+const rowName=r=>r==='A'?'Hedge':'Back';
+const order=[...BEDS].sort((a,b)=>a.row===b.row?a.u-b.u:a.row.localeCompare(b.row));
+order.forEach(b=>{const tr=document.createElement('tr');tr.dataset.id=b.id;tr.tabIndex=0;
+  tr.innerHTML=`<td>${b.id}</td><td>${b.d?'Hedge · round':rowName(b.row)}</td><td class="num">${b.d?'⌀ '+ft1(b.d):ft1(b.L)+' × '+ft1(b.W)}</td><td class="num">${b.d?'⌀ '+b.d.toFixed(2):b.L.toFixed(2)+' × '+b.W.toFixed(2)}</td><td class="num">${Math.round(b.a*M2SQFT)} ft²</td>`;
+  tr.onclick=()=>select(b.id); tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(b.id)}}; tb.appendChild(tr);});
+document.querySelector('#sched tfoot').innerHTML=`<tr><td>Total</td><td></td><td></td><td></td><td class="num">${Math.round(total*M2SQFT)} ft²</td></tr>`;
+
+// ---------- selection + detail card ----------
+const detail=document.getElementById('detail');
+let selected=null;
+function rowIndex(b){const same=BEDS.filter(x=>x.row===b.row&&!x.d).sort((p,q)=>p.u-q.u);return same.findIndex(x=>x.id===b.id)+1;}
+function renderDetail(){
+  if(!selected){detail.innerHTML=`<p class="eyebrow">Layout</p><h2 style="font-family:var(--display);font-size:22px">Two rows of six</h2><p class="sub">Every bed's long axis runs NE–SW (43°). One long side faces SE toward the morning sun, the other NW toward the evening sun.</p>
+  <dl class="facts"><div><dt>Hedge row (A)</dt><dd>A1–A6 + round bed</dd></div><div><dt>Back row (B)</dt><dd>B1–B6 + greenhouse</dd></div><div><dt>Bed spacing</dt><dd>${ftin(A4.u-A3.u)}<small>center to center</small></dd></div><div><dt>Aisles</dt><dd>${ftin((A4.u-A4.W/2)-(A3.u+A3.W/2))}<small>between beds · ${ftin((A3.v-A3.L/2)-(B3.v+B3.L/2))} between rows</small></dd></div></dl>
+  <p class="note">Tap a bed, the greenhouse or the shed for its measurements.</p>`;return;}
+  const b=BEDS.find(x=>x.id===selected);
+  if(b){
+    const pos=b.d?'Hedge row · end of the brick path':`${rowName(b.row)} row · ${['','1st','2nd','3rd','4th','5th','6th'][rowIndex(b)]} from the shed`;
+    detail.innerHTML=`<p class="eyebrow">${b.d?'Round bed':'Raised bed'}</p><h2>${b.id}</h2><p class="sub">${pos}</p>
+    <dl class="facts">
+      <div><dt>${b.d?'Diameter':'Outside size'}</dt><dd>${b.d?ftin(b.d):ftin(b.L)+' × '+ftin(b.W)}<small>${b.d?b.d.toFixed(2)+' m':b.L.toFixed(2)+' × '+b.W.toFixed(2)+' m'}</small></dd></div>
+      <div><dt>Growing area</dt><dd>${Math.round(b.a*M2SQFT)} ft²<small>${b.a.toFixed(2)} m²</small></dd></div>
+      <div><dt>Long axis</dt><dd>${b.d?'—':'NE–SW'}<small>${b.d?'round':'bearing 43° / 223°'}</small></dd></div>
+      <div><dt>Rim height</dt><dd>≈ 18 in<small>above grade</small></dd></div>
+    </dl>`;
+  } else {
+    const s=BLDG[selected], w=s.u1-s.u0, h=s.v1-s.v0;
+    detail.innerHTML=`<p class="eyebrow">Structure</p><h2 style="font-family:var(--display)">${s.name}</h2><p class="sub">${s.note}</p>
+    <dl class="facts"><div><dt>Footprint</dt><dd>${ftin(Math.min(w,h))} × ${ftin(Math.max(w,h))}<small>${Math.min(w,h).toFixed(2)} × ${Math.max(w,h).toFixed(2)} m</small></dd></div><div><dt>Floor area</dt><dd>${Math.round(w*h*M2SQFT)} ft²<small>${(w*h).toFixed(1)} m²</small></dd></div></dl>`;
+  }
+}
+function select(id){
+  selected = (selected===id)?null:id;
+  Object.entries(bedNodes).forEach(([k,n])=>n.classList.toggle('sel',k===selected));
+  Object.entries(bedLbl).forEach(([k,t])=>t.classList.toggle('on',k===selected));
+  Object.entries(BLDG).forEach(([k,s])=>s.node.classList.toggle('sel',k===selected));
+  tb.querySelectorAll('tr').forEach(tr=>tr.classList.toggle('sel',tr.dataset.id===selected));
+  renderDetail();
+}
+svg.addEventListener('click',()=>{if(selected)select(selected)});
+
+layout(); renderDetail();
+})();
+</script>

@@ -1,0 +1,285 @@
+<title>Elchert Garden Walkthrough</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<style>
+/* Layout: the 3D view is the page; controls sit in one bar under it, the selected bed's card beneath. */
+:root{
+  --paper:#f3f4f2; --sheet:#ffffff; --ink:#1c211f; --ink-2:#5a635f; --ink-3:#8b938f; --line:#d3d8d5;
+  --sun:#e59a32; --sky:#dfe6ea;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace; --r:6px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--paper:#111413;--sheet:#181c1a;--ink:#e3e8e5;--ink-2:#a0aaa5;--ink-3:#6f7873;--line:#2e3532;--sun:#f0b03a;--sky:#2a3238;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#111413;--sheet:#181c1a;--ink:#e3e8e5;--ink-2:#a0aaa5;--ink-3:#6f7873;--line:#2e3532;--sun:#f0b03a;--sky:#2a3238;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:1280px;margin:0 auto;padding-block:16px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:12px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 20px}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(22px,3vw,28px);margin:0}
+.meta{font-family:var(--mono);font-size:12px;color:var(--ink-2);display:flex;flex-wrap:wrap;gap:4px 14px}
+.meta a{color:inherit}
+.stage{position:relative;background:var(--sky);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;height:min(72vh,720px);min-height:380px;touch-action:none}
+.stage canvas{display:block;width:100%;height:100%}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;transform:translate(-50%,-50%);font-family:var(--mono);font-size:12px;font-weight:500;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.88);color:#1c211f;border:1px solid rgba(0,0,0,.15);pointer-events:auto;cursor:pointer;white-space:nowrap;transition:background .2s}
+.tag.sel{background:var(--sun);color:#1c211f;border-color:transparent}
+.views{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:10px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 20px)}
+.views button,.seg button,.chip{font-family:var(--display);font-size:13px;letter-spacing:.03em;border:1px solid var(--line);background:var(--sheet);color:var(--ink-2);padding:6px 11px;border-radius:999px;cursor:pointer;min-height:34px}
+.views button[aria-pressed="true"],.seg button[aria-pressed="true"]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+.chip[aria-pressed="true"]{color:var(--ink);border-color:var(--ink)}
+.load{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--mono);font-size:13px;color:var(--ink-2)}
+.load .bar{width:min(320px,70%);height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:8px}
+.load .bar i{display:block;height:100%;width:0;background:var(--sun);transition:width .2s}
+.compass{position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:10px;width:46px;height:46px;border-radius:50%;background:var(--sheet);border:1px solid var(--line);display:grid;place-items:center}
+.compass svg{width:30px;height:30px}
+.controls{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 14px;align-items:center;background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+@media (max-width:760px){.controls{grid-template-columns:auto minmax(0,1fr)} .controls .seg{grid-column:1/-1}}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+.iconbtn{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.iconbtn svg{width:16px;height:16px;fill:currentColor}
+input[type=range]{width:100%;accent-color:var(--sun);min-height:32px}
+.readout{font-family:var(--mono);font-size:13px;color:var(--ink-2);overflow-wrap:anywhere}
+.readout b{color:var(--ink);font-weight:500}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:10px;min-width:0}
+.card h2{font-family:var(--mono);font-weight:500;font-size:24px;margin:0;line-height:1.1}
+.card .sub{color:var(--ink-2);margin:0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 18px;margin:0}
+.facts dt{font-family:var(--display);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.facts dd{margin:0;font-size:14.5px}
+.bedrow{display:flex;flex-wrap:wrap;gap:6px}
+.bedrow button{font-family:var(--mono);font-size:13px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:4px 10px;min-height:32px;cursor:pointer}
+.bedrow button[aria-pressed="true"]{background:var(--sun);border-color:transparent;color:#1c211f}
+button:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.err{padding:16px;font-size:14px;color:var(--ink-2)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Elchert Garden Walkthrough</h1>
+    <div class="meta"><span>LiDAR scan · 5 Nov 2026</span><a href="https://claude.ai/artifact/L5tt6ivo2FycdhxviSPZY9" target="_blank" rel="noopener">Plan ↗</a><a href="https://claude.ai/artifact/TCbQ8HXb95NtcZrxyygXsD" target="_blank" rel="noopener">Sun map ↗</a><a href="https://claude.ai/artifact/QbmzVETuavibisc2msYAod" target="_blank" rel="noopener">Planting guide ↗</a></div>
+  </header>
+
+  <section class="stage" id="stage" aria-label="3D view of the garden">
+    <div class="labels" id="labels"></div>
+    <div class="views" role="group" aria-label="Viewpoint" id="views"></div>
+    <div class="compass" aria-hidden="true"><svg viewBox="-15 -15 30 30" id="compassSvg"><g id="needle"><path d="M0,-12 L4,2 L0,0 L-4,2 Z" fill="var(--ink)"/><text y="11" text-anchor="middle" font-size="7" font-family="IBM Plex Mono,monospace" fill="var(--ink-2)">S</text></g></svg></div>
+    <div class="load" id="load"><div>Loading the scan · <span id="pct">0%</span><div class="bar"><i id="bar"></i></div></div></div>
+  </section>
+
+  <section class="controls" aria-label="Sun">
+    <button class="iconbtn" id="play" aria-label="Play the day"><svg viewBox="0 0 16 16" id="playIcon"><path d="M4 2.5v11l9-5.5z"/></svg></button>
+    <div style="display:grid;gap:2px;min-width:0"><input type="range" id="time" aria-label="Time of day"><span class="readout" id="readout"></span></div>
+    <div class="seg" role="group" aria-label="Season" id="seasons"></div>
+  </section>
+
+  <section class="card" id="card" aria-live="polite"></section>
+</div>
+
+<script>
+__SUNJS__
+</script>
+<script>window.__DSM__=@@DSM@@; window.__TERRAIN__=@@TERRAIN@@;</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const S=window.GardenSun, model=S.makeModel(window.__DSM__), T=window.__TERRAIN__;
+const RAD=Math.PI/180, PHI=43;
+const th=133*RAD, ue=[Math.sin(th),Math.cos(th)], ve=[Math.sin(th-Math.PI/2),Math.cos(th-Math.PI/2)];
+const uv2en=(u,v)=>[u*ue[0]+v*ve[0],u*ue[1]+v*ve[1]];
+const W3=(E,N,y)=>new THREE.Vector3(E,y,-N);   // world: x=east, y=up, z=south
+const PLAN={
+ A1:['Tall','Tomatillos, caged on the NW side; dwarf dill on the SE edge','—','Tomatillos until frost'],
+ R:['Short','Chives, English thyme, Italian oregano, sage (perennial)','Same, kept under 18 in','Same'],
+ A2:['Tall','Mesclun, Buttercrunch, arugula','Tomatoes: Cherokee Purple, Costoluto Genovese, Buratino; basil on the SE side','Tomatoes until frost'],
+ A3:['Short','Bulb onions: Red Amposta, Yellow Sweet Spanish','Onions until mid-July','Kale, broccolini, mizuna, arugula, beets'],
+ A4:['Short','Onions Warrior, shallots Zebrune, scallions White Lisbon','Onions until mid-July, then rest','Lettuce, spinach, cilantro'],
+ A5:['Medium','Quick arugula','Summer squash: Emerald Delight, Golden Zucchini','Rest under leaf mulch'],
+ A6:['Short','Rest (too shady in March)','Cantaloupe Hale’s Best, vines run SE','Rest'],
+ B1:['Tall','Rest','Pole limas Dr. Martin on a trellis by the shed; strawflower and Billy Button on the SE side','Limas until frost'],
+ B2:['Tall','Spinach Bloomsdale, mizuna, cilantro','Tomatoes: Mushroom Basket, Heirloom Yellow Pear; basil and chamomile on the SE side','Tomatoes until frost'],
+ B3:['Medium','Rest','Peppers: Shishito, Early Jalapeño, Biquinho, Big Thai','Peppers until frost'],
+ B4:['Medium','Rest','Peppers: Ancho Poblano, Pasilla Bajio; cumin on the SE edge','Peppers until frost'],
+ B5:['Medium','Artichokes Green Globe (set out Apr 14)','Artichokes','Artichokes until frost'],
+ B6:['Short','Kale, broccolini, beets','Bush beans: Contender, Bolero, Dragon Tongue','Rest']};
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// ---------- renderer / scene ----------
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const sky=new THREE.Color(); const setSky=()=>{sky.set(css('--sky')||'#dfe6ea'); scene.background=sky; scene.fog=new THREE.Fog(sky,90,260);}; setSky();
+const camera=new THREE.PerspectiveCamera(55,1,0.1,800);
+const hemi=new THREE.HemisphereLight(0xeef4ff,0x5b6b4b,1.15); scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff1d6,2.0); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048); const sc=sun.shadow.camera; sc.left=-48;sc.right=48;sc.top=48;sc.bottom=-48;sc.near=1;sc.far=400; sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.04;
+const CENTER=(()=>{const [E,N]=uv2en(-4,-13);return W3(E,N,-1);})();
+sun.target.position.copy(CENTER); scene.add(sun,sun.target);
+
+// ---------- terrain + modelled trees (same height model as the sun map) ----------
+const dec=b=>{const s=atob(b),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a;};
+{
+  const yb=new Int16Array(dec(T.y).buffer), cb=dec(T.c);
+  const pos=new Float32Array(T.W*T.H*3), col=new Float32Array(T.W*T.H*3);
+  const PAL={0:'#7d9566',1:'#4d6a3c',2:'#6a8448',3:'#3b5a4c',4:'#2f4b36',5:'#8f9497'};
+  const pal=Object.fromEntries(Object.entries(PAL).map(([k,v])=>[k,new THREE.Color(v)]));
+  for(let i=0;i<T.H;i++)for(let j=0;j<T.W;j++){const k=i*T.W+j,E=T.E0+(j+.5)*T.res,N=T.N1-(i+.5)*T.res;pos.set([E,yb[k]/100,-N],k*3);const c=pal[cb[k]]||pal[0];col.set([c.r,c.g,c.b],k*3);}
+  const idx=[];for(let i=0;i<T.H-1;i++)for(let j=0;j<T.W-1;j++){const a=i*T.W+j,b=a+1,c=a+T.W,d=c+1;idx.push(a,c,b,b,c,d);}
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('color',new THREE.BufferAttribute(col,3)); g.setIndex(idx); g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true})); m.castShadow=true; m.receiveShadow=true; m.name='terrain'; scene.add(m);
+  // the tree beside the shed: crown with a clear trunk below 4 m (unconfirmed)
+  const crown=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.MeshLambertMaterial({color:'#5d7a44'}));
+  crown.scale.set(5,5.6,5); crown.position.copy(W3(-19,3.5,T.t11g+9.6)); crown.castShadow=true; crown.receiveShadow=true; scene.add(crown);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.28,.36,4.2,10),new THREE.MeshLambertMaterial({color:'#5b4a3a'})); trunk.position.copy(W3(-19,3.5,T.t11g+2.1)); trunk.castShadow=true; scene.add(trunk);
+  // invisible shadow casters for the shed and back border (the scan only caught their lower parts)
+  const box=new THREE.BoxGeometry(T.res,1,T.res); const inv=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+  const im=new THREE.InstancedMesh(box,inv,T.casters.length); const M=new THREE.Matrix4();
+  T.casters.forEach(([E,N,g0,h],k)=>{M.makeScale(1,h,1).setPosition(E,g0+h/2,-N); im.setMatrixAt(k,M);}); im.castShadow=true; scene.add(im);
+}
+
+// ---------- beds: pick boxes, outlines, labels ----------
+const bedMeshes=[], bedById={}, labelsEl=document.getElementById('labels'), tags={};
+const pickMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});
+const lineMat=new THREE.LineBasicMaterial({color:css('--sun')||'#e59a32'});
+T.beds.forEach(b=>{
+  const [E,N]=uv2en(b.u,b.v), w=b.W||b.d, l=b.L||b.d;
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,0.7,l),pickMat); m.position.copy(W3(E,N,b.g+0.35)); m.rotation.y=-PHI*RAD; m.userData.id=b.id; scene.add(m); bedMeshes.push(m);
+  const o=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w+.08,0.72,l+.08)),lineMat); o.position.copy(m.position); o.rotation.y=m.rotation.y; o.visible=false; scene.add(o);
+  bedById[b.id]={b,m,o,top:W3(E,N,b.g+1.0)};
+  const t=document.createElement('button'); t.className='tag'; t.textContent=b.id; t.setAttribute('aria-label','Bed '+b.id); t.onclick=e=>{e.stopPropagation();select(b.id);}; labelsEl.appendChild(t); tags[b.id]=t;
+});
+
+// ---------- the scan ----------
+const loadEl=document.getElementById('load');
+const scanGroup=new THREE.Group(); scanGroup.rotation.y=-PHI*RAD; scene.add(scanGroup);
+const pickables=[...bedMeshes];
+// two scan glitches: a floating blob beside the NW shrub bed, a dark lump past the compost (scan's own x/z, metres)
+const GLITCH=[{x:-10.4,z:7.8,r:2.4,ymin:-0.8},{x:9.8,z:16.3,r:1.9,ymin:-99}];
+function dropArtifacts(g){const p=g.attributes.position, idx=g.index; if(!idx)return; const keep=[];
+  for(let f=0;f<idx.count;f+=3){const a=idx.getX(f),b=idx.getX(f+1),c=idx.getX(f+2);
+    const cx=(p.getX(a)+p.getX(b)+p.getX(c))/3, cy=(p.getY(a)+p.getY(b)+p.getY(c))/3, cz=(p.getZ(a)+p.getZ(b)+p.getZ(c))/3;
+    if(GLITCH.some(q=>Math.hypot(cx-q.x,cz-q.z)<q.r&&cy>q.ymin))continue; keep.push(a,b,c);}
+  g.setIndex(keep);}
+new GLTFLoader().load('scene.json',gltf=>{
+  gltf.scene.traverse(o=>{ if(o.isMesh){ dropArtifacts(o.geometry); if(!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); const map=o.material.map; o.material=new THREE.MeshLambertMaterial({map,side:THREE.DoubleSide}); o.castShadow=true; o.receiveShadow=true; pickables.push(o);} });
+  scanGroup.add(gltf.scene); loadEl.hidden=true; setView('overview',true);
+},xhr=>{ if(xhr.total){const p=Math.round(xhr.loaded/xhr.total*100); document.getElementById('pct').textContent=p+'%'; document.getElementById('bar').style.width=p+'%';} },
+err=>{ loadEl.innerHTML='<div class="err">The scan could not load. Reload the page to try again.</div>'; });
+pickables.push(scene.getObjectByName('terrain'));
+
+// ---------- cameras: orbit views + walk ----------
+const controls=new OrbitControls(camera,renderer.domElement); controls.enableDamping=true; controls.maxPolarAngle=Math.PI*0.495; controls.minDistance=3; controls.maxDistance=160;
+const at=(u,v,y)=>{const [E,N]=uv2en(u,v);return W3(E,N,y);};
+const VIEWS={
+  overview:{name:'Overview',pos:at(9,-1,27),tgt:at(-3,-13,-1)},
+  house:{name:'From the house',pos:at(-4,0,6),tgt:at(-3,-14,-1.2)},
+  shed:{name:'Shed corner',pos:at(-17,-11,2.6),tgt:at(4,-13,-0.6)},
+  walk:{name:'Walk',pos:at(-13.6,-12.9,0.6),tgt:at(0,-12.9,0.6)}};
+let mode='orbit', yaw=0, pitch=0, anim=null;
+const viewBtns={}; const vWrap=document.getElementById('views');
+for(const [k,v] of Object.entries(VIEWS)){const b=document.createElement('button'); b.textContent=v.name; b.onclick=()=>setView(k); vWrap.appendChild(b); viewBtns[k]=b;}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ray=new THREE.Raycaster();
+function groundY(x,z){ray.set(new THREE.Vector3(x,60,z),new THREE.Vector3(0,-1,0)); const hit=ray.intersectObjects(pickables.filter(o=>!o.userData.id),false)[0]; return hit?hit.point.y:-1;}
+function setView(k,instant){
+  Object.entries(viewBtns).forEach(([n,b])=>b.setAttribute('aria-pressed',n===k));
+  const v=VIEWS[k]; let pos=v.pos.clone(), tgt=v.tgt.clone();
+  if(k==='walk'){ pos.y=groundY(pos.x,pos.z)+1.65; tgt.y=pos.y-0.25; mode='walk'; controls.enabled=false; const d=tgt.clone().sub(pos); yaw=Math.atan2(-d.x,-d.z); pitch=Math.atan2(d.y,Math.hypot(d.x,d.z)); }
+  else { mode='orbit'; controls.enabled=true; }
+  const p0=camera.position.clone(), t0=(mode==='orbit'?controls.target.clone():tgt.clone()), dur=instant||reduce?0:900, s=performance.now();
+  anim={p0,t0,pos,tgt,dur,s};
+}
+// walk input: drag to look, tap to walk there, WASD/arrows to move
+let drag=null;
+renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,moved:false,yaw,pitch};});
+addEventListener('pointermove',e=>{ if(!drag)return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(Math.hypot(dx,dy)>5)drag.moved=true;
+  if(mode==='walk'&&drag.moved){yaw=drag.yaw+dx*0.004; pitch=Math.max(-1.2,Math.min(1.2,drag.pitch+dy*0.004));} });
+addEventListener('pointerup',e=>{ const d=drag; drag=null; if(!d||d.moved)return; tap(e); });
+function tap(e){
+  const r=renderer.domElement.getBoundingClientRect(); const p=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+  ray.setFromCamera(p,camera); const hits=ray.intersectObjects(pickables,false); if(!hits.length)return;
+  const bedHit=hits.find(h=>h.object.userData.id); if(bedHit&&(!hits[0].object.userData.id?bedHit.distance-hits[0].distance<0.6:true)){select(bedHit.object.userData.id);}
+  if(mode==='walk'){ const g=hits.find(h=>!h.object.userData.id)||hits[0]; const tgt=g.point.clone(); const dist=tgt.distanceTo(camera.position); if(dist>40)return;
+    const pos=new THREE.Vector3(tgt.x,0,tgt.z); const back=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)).multiplyScalar(1.2); pos.add(back); pos.y=groundY(pos.x,pos.z)+1.65;
+    anim={p0:camera.position.clone(),pos,dur:reduce?0:700,s:performance.now(),walk:true}; }
+}
+const keys={}; addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT')return; keys[e.key.toLowerCase()]=true;}); addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+function walkKeys(dt){ if(mode!=='walk')return; let f=0,s=0; if(keys['w']||keys['arrowup'])f+=1; if(keys['s']||keys['arrowdown'])f-=1; if(keys['a']||keys['arrowleft'])s-=1; if(keys['d']||keys['arrowright'])s+=1; if(!f&&!s)return;
+  const sp=2.2*dt, fw=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)), rt=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  camera.position.addScaledVector(fw,f*sp).addScaledVector(rt,s*sp); camera.position.y=groundY(camera.position.x,camera.position.z)+1.65; }
+
+// ---------- sun ----------
+const SEASONS=[['Winter',[2026,12,21]],['Spring',[2026,3,20]],['Summer',[2026,6,21]],['Fall',[2026,9,22]]];
+let day=[2026,6,21], minutes=10*60, playing=false, rise=360, set=1200;
+const segWrap=document.getElementById('seasons'), segBtns=[];
+SEASONS.forEach(([n,d])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{day=d;segBtns.forEach(x=>x.setAttribute('aria-pressed',x===b));setupDay();updateSun();renderCard();};segWrap.appendChild(b);segBtns.push(b);});
+segBtns[2].setAttribute('aria-pressed','true');
+const timeIn=document.getElementById('time');
+const sunAt=m=>S.solarPosition(S.localToUtcMs(day[0],day[1],day[2],m/60),model.lat,model.lon);
+function setupDay(){rise=null;for(let m=180;m<=1380;m+=5){const a=sunAt(m).alt;if(a>0&&rise===null)rise=m;if(a>0)set=m;} timeIn.min=rise; timeIn.max=set; timeIn.step=5; minutes=Math.min(set,Math.max(rise,minutes)); timeIn.value=minutes;}
+const pad=n=>String(n).padStart(2,'0'); const fmt=m=>{let h=Math.floor(m/60),mm=Math.round(m%60);const ap=h>=12?'PM':'AM';h=h%12||12;return `${h}:${pad(mm)} ${ap}`;};
+const compass=a=>['N','NE','E','SE','S','SW','W','NW'][Math.round(a/45)%8];
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function updateSun(){
+  const s=sunAt(minutes), alt=Math.max(s.alt,0.5)*RAD, az=s.az*RAD;
+  const dir=new THREE.Vector3(Math.sin(az)*Math.cos(alt),Math.sin(alt),-Math.cos(az)*Math.cos(alt));
+  sun.position.copy(CENTER).addScaledVector(dir,150);
+  const k=Math.min(1,Math.max(0,s.alt/12)); sun.intensity=2.9*k; hemi.intensity=0.5+0.3*k;
+  sun.color.setHSL(0.1,0.9,0.55+0.4*k);
+  document.getElementById('readout').innerHTML=`<b>${MN[day[1]-1]} ${day[2]}</b> · <b>${fmt(minutes)}</b> · sun ${Math.max(0,s.alt).toFixed(0)}° high in the ${compass(s.az)}`;
+}
+timeIn.oninput=()=>{minutes=+timeIn.value; updateSun();};
+const playBtn=document.getElementById('play');
+const stop=()=>{playing=false;document.getElementById('playIcon').innerHTML='<path d="M4 2.5v11l9-5.5z"/>';playBtn.setAttribute('aria-label','Play the day');};
+playBtn.onclick=()=>{ if(playing){stop();return;} playing=true; document.getElementById('playIcon').innerHTML='<path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/>'; playBtn.setAttribute('aria-label','Pause'); if(minutes>=set)minutes=rise; };
+
+// ---------- bed card ----------
+let selected=null; const card=document.getElementById('card');
+function bedPts(b){const P=[];const z=0.5;if(b.d){P.push([...uv2en(b.u,b.v),z]);return P;}for(let i=0;i<3;i++)for(let j=0;j<5;j++)P.push([...uv2en(b.u+(i-1)*b.W*0.32,b.v+(j-2)*b.L*0.2),z]);return P;}
+function sunHours(b){const r=S.dailyHours(model,bedPts(b),day[0],day[1],day[2],15).hours;let s=0;for(const x of r)s+=x;return s/r.length;}
+function renderCard(){
+  const ids=T.beds.map(b=>b.id).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const row=`<div class="bedrow" role="group" aria-label="Beds">${ids.map(id=>`<button data-id="${id}" aria-pressed="${id===selected}">${id}</button>`).join('')}</div>`;
+  if(!selected){ card.innerHTML=`<p class="sub" style="font-family:var(--display);letter-spacing:.06em;text-transform:uppercase;font-size:12px">13 beds · 2027 plan</p>${row}`; }
+  else { const b=bedById[selected].b, p=PLAN[selected], h=sunHours(b);
+    card.innerHTML=`<div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px"><h2>${selected}</h2><p class="sub">${p[0]} zone · ${h.toFixed(1)} h of direct sun on ${MN[day[1]-1]} ${day[2]}</p></div>
+    <dl class="facts"><div><dt>Spring</dt><dd>${p[1]}</dd></div><div><dt>Summer</dt><dd>${p[2]}</dd></div><div><dt>Fall</dt><dd>${p[3]}</dd></div></dl>${row}`; }
+  card.querySelectorAll('.bedrow button').forEach(x=>x.onclick=()=>select(x.dataset.id));
+}
+function select(id){ selected=selected===id?null:id; Object.values(bedById).forEach(o=>o.o.visible=o.b.id===selected); Object.entries(tags).forEach(([k,t])=>t.classList.toggle('sel',k===selected)); renderCard(); }
+
+// ---------- loop ----------
+function resize(){const w=stage.clientWidth,h=stage.clientHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();}
+new ResizeObserver(resize).observe(stage); resize();
+const needle=document.getElementById('needle'); const v3=new THREE.Vector3(); let last=performance.now(), playAcc=0;
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(anim){const p=anim.dur?Math.min(1,(now-anim.s)/anim.dur):1, e=p<.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+    camera.position.lerpVectors(anim.p0,anim.pos,e);
+    if(!anim.walk){ if(mode==='orbit'){controls.target.lerpVectors(anim.t0,anim.tgt,e);} }
+    if(p>=1){ if(mode==='orbit'&&!anim.walk) controls.target.copy(anim.tgt); anim=null; }}
+  walkKeys(dt);
+  if(mode==='walk'){ const look=new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)); camera.lookAt(v3.copy(camera.position).add(look)); }
+  else controls.update();
+  if(playing){ playAcc+=dt; if(playAcc>(reduce?0.4:0.06)){ playAcc=0; minutes+=reduce?30:5; if(minutes>set){minutes=set;stop();} timeIn.value=minutes; updateSun(); } }
+  // compass: needle points to true north in screen space
+  camera.getWorldDirection(v3); const head=Math.atan2(v3.x,-v3.z); needle.setAttribute('transform',`rotate(${-head/RAD})`);
+  // labels
+  const w=stage.clientWidth,h=stage.clientHeight;
+  for(const [id,o] of Object.entries(bedById)){ v3.copy(o.top).project(camera); const t=tags[id]; const d=camera.position.distanceTo(o.top);
+    if(v3.z>1||v3.z<-1||d>70){t.style.display='none';continue;} t.style.display=''; t.style.left=((v3.x+1)/2*w)+'px'; t.style.top=((1-v3.y)/2*h)+'px'; }
+  renderer.render(scene,camera); requestAnimationFrame(frame);
+}
+setupDay(); updateSun(); renderCard(); setView('overview',true); requestAnimationFrame(frame);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',setSky);
+window.__ready=true;
+</script>

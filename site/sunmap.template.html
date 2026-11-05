@@ -1,0 +1,347 @@
+<title>Elchert Garden Sun Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<style>
+/* Layout: same drafting sheet as the garden plan. Controls → live plan → bed sun table → shade sources. */
+:root{
+  --paper:#f3f4f2; --sheet:#ffffff; --ink:#1c211f; --ink-2:#5a635f; --ink-3:#8b938f;
+  --line:#d3d8d5; --bed-stroke:#2a312d; --plant:#8a9a90; --plant-2:#c3ccc6;
+  --shade:rgba(28,33,31,.5); --sun:#e59a32;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --r:6px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#111413; --sheet:#181c1a; --ink:#e3e8e5; --ink-2:#a0aaa5; --ink-3:#6f7873;
+  --line:#2e3532; --bed-stroke:#cbd3ce; --plant:#5d6f64; --plant-2:#2f3833; --shade:rgba(0,0,0,.6); --sun:#f0b03a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#111413; --sheet:#181c1a; --ink:#e3e8e5; --ink-2:#a0aaa5; --ink-3:#6f7873;
+  --line:#2e3532; --bed-stroke:#cbd3ce; --plant:#5d6f64; --plant-2:#2f3833; --shade:rgba(0,0,0,.6); --sun:#f0b03a; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(22px,3.2vw,30px);letter-spacing:.01em;margin:0;text-wrap:balance}
+.meta{font-family:var(--mono);font-size:12px;color:var(--ink-2);display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px}
+.meta a{color:inherit}
+.stats{display:grid;grid-template-columns:repeat(4,auto);gap:6px 22px;font-family:var(--display)}
+@media (max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}}
+.stat b{display:block;font-family:var(--mono);font-weight:500;font-size:20px;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat span{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:18px;padding:2px;gap:2px;background:var(--paper)}
+.seg button{font-family:var(--display);font-size:13px;letter-spacing:.03em;border:0;background:transparent;color:var(--ink-2);padding:6px 11px;border-radius:999px;cursor:pointer;min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--sheet)}
+.seg button small{font-family:var(--mono);font-size:11px;opacity:.75;margin-left:4px}
+input[type=date]{font-family:var(--mono);font-size:13px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:5px 10px;min-height:32px}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.plan{position:relative;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+svg#plan{display:block;width:100%;min-width:760px;height:auto;user-select:none;-webkit-user-select:none}
+.timebar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
+.iconbtn{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.iconbtn svg{width:16px;height:16px;fill:currentColor}
+input[type=range]{width:100%;accent-color:var(--sun);min-height:32px}
+.readout{font-family:var(--mono);font-size:13px;color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.readout b{color:var(--ink);font-weight:500}
+.chip{font-family:var(--display);font-size:13px;letter-spacing:.03em;border:1px solid var(--line);background:transparent;color:var(--ink-2);padding:6px 12px;border-radius:999px;cursor:pointer;min-height:32px}
+.chip[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);background:var(--paper)}
+/* drawing */
+.fence{fill:none;stroke:var(--ink-2);stroke-width:1.3;vector-effect:non-scaling-stroke}
+.bed{stroke:var(--bed-stroke);stroke-width:1.4;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .35s ease}
+.bed.sel{stroke-width:3}
+.bldg{fill:var(--sheet);stroke:var(--bed-stroke);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.gh{fill:var(--sheet);fill-opacity:.55;stroke:var(--bed-stroke);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.shrub{fill:var(--plant-2);stroke:var(--plant);stroke-width:1;vector-effect:non-scaling-stroke}
+.canopy{fill:var(--plant);fill-opacity:.16;stroke:var(--plant);stroke-width:1.2;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+.canopy.off{fill-opacity:0;stroke-opacity:.4}
+.lbl{font-family:var(--display);fill:var(--ink-2);letter-spacing:.03em;pointer-events:none}
+.lbl.ctx{font-style:italic;fill:var(--ink-3)}
+.lbl.bedid{font-family:var(--mono);font-weight:500}
+.halo{paint-order:stroke;stroke:var(--sheet);stroke-width:.08;stroke-linejoin:round}
+.north path{fill:var(--ink)} .north circle{fill:var(--sheet);stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.sunray{stroke:var(--sun);stroke-width:2;vector-effect:non-scaling-stroke;stroke-dasharray:4 3}
+.sundot{fill:var(--sun);stroke:var(--sheet);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-2)}
+.ramp{display:flex;align-items:stretch;border-radius:4px;overflow:hidden;border:1px solid var(--line)}
+.ramp span{display:grid;place-items:center;min-width:52px;padding:3px 6px;font-family:var(--mono);font-size:11.5px}
+.lower{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.lower{grid-template-columns:1fr}}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
+.eyebrow{font-family:var(--display);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);margin:0 0 8px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:separate;border-spacing:2px;font-variant-numeric:tabular-nums}
+th{font-family:var(--display);font-weight:500;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);text-align:center;padding:4px 2px;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{font-family:var(--mono);font-size:13px;text-align:center;padding:6px 4px;border-radius:3px;white-space:nowrap}
+td.id{font-weight:500;padding-right:10px}
+tbody tr{cursor:pointer}
+tbody tr.sel td.id{color:var(--sun)}
+td.cat{font-family:var(--display);font-size:12.5px;color:var(--ink-2);text-align:left;padding-left:10px}
+.src{display:grid;gap:12px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center}
+.srow label{font-size:14px}
+.srow .kind{font-family:var(--display);font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)}
+.srow output{font-family:var(--mono);font-size:13px;min-width:6ch;text-align:right}
+.srow input[type=range]{grid-column:1/-1}
+.srow .tog{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2)}
+.srow .tog input{width:18px;height:18px;accent-color:var(--sun)}
+.note{font-size:13px;color:var(--ink-2);margin:0;max-width:75ch}
+.busy{opacity:.55;transition:opacity .2s}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Elchert Garden Sun Map</h1>
+      <div class="meta"><span>39.93° N · 76.28° W</span><span>Eastern time</span><a href="https://claude.ai/artifact/L5tt6ivo2FycdhxviSPZY9" target="_blank" rel="noopener">Garden plan ↗</a></div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <section class="sheet" aria-label="Sun map">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Season" id="seasons"></div>
+      <input type="date" id="day" aria-label="Day">
+    </div>
+    <div class="plan" id="planWrap"><svg id="plan" role="img" aria-label="Plan of the garden colored by hours of direct sun" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <div class="timebar">
+      <button class="iconbtn" id="play" aria-label="Play the day"><svg viewBox="0 0 16 16" id="playIcon"><path d="M4 2.5v11l9-5.5z"/></svg></button>
+      <input type="range" id="time" min="0" max="100" step="1" aria-label="Time of day">
+      <button class="chip" id="total" aria-pressed="true">Daily total</button>
+    </div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <div class="lower">
+    <section class="card">
+      <p class="eyebrow">Direct sun by bed · hours on the 15th of each month</p>
+      <div class="tablewrap"><table id="months"></table></div>
+    </section>
+    <section class="card">
+      <p class="eyebrow">Shade sources</p>
+      <div class="src" id="sources"></div>
+    </section>
+  </div>
+  <p class="note">Sun position uses NOAA's solar equations (checked against pvlib to 0.01°). Shadows are traced through a height model built from the LiDAR scan and the aerial photo, every 10 minutes, at bed-soil height. Oaks and other deciduous trees pass about 55% of the sun when bare (Dec–mid-Apr) and about 8% in full leaf (mid-May–mid-Oct). Tree heights are estimates; change them above and every number updates.</p>
+</div>
+
+<script>
+__SUNJS__
+</script>
+<script>
+(()=>{
+const DSM=__DSM__;
+const BEDS=[
+ {id:"A1",u:-12.48,v:-11.09,L:2.35,W:1.30},{id:"R",u:-9.91,v:-10.95,d:1.15},{id:"A2",u:-7.22,v:-11.26,L:2.43,W:1.36},
+ {id:"A3",u:-4.88,v:-11.31,L:2.52,W:1.31},{id:"A4",u:-2.44,v:-11.33,L:2.43,W:1.35},{id:"A5",u:0.01,v:-11.31,L:2.06,W:1.20},
+ {id:"A6",u:2.36,v:-11.33,L:2.05,W:1.18},{id:"B1",u:-12.51,v:-14.85,L:2.35,W:1.33},{id:"B2",u:-7.28,v:-14.86,L:2.44,W:1.42},
+ {id:"B3",u:-4.92,v:-14.81,L:2.41,W:1.32},{id:"B4",u:-2.51,v:-14.85,L:2.43,W:1.36},{id:"B5",u:0.02,v:-14.75,L:2.01,W:1.15},
+ {id:"B6",u:2.40,v:-14.64,L:2.01,W:1.36}];
+const S=window.GardenSun, model=S.makeModel(DSM);
+const ROT_NORTH=43;
+const th=133*Math.PI/180, ue=[Math.sin(th),Math.cos(th)], ve=[Math.sin(th-Math.PI/2),Math.cos(th-Math.PI/2)];
+const en=(u,v)=>[u*ue[0]+v*ve[0],u*ue[1]+v*ve[1]];
+const uv=(E,N)=>[E*ue[0]+N*ue[1],E*ve[0]+N*ve[1]];
+const HEDGE_V=u=>-8.75-0.0409*u, FENCE_V=u=>HEDGE_V(u)-0.35;
+const inEnclosure=(u,v)=>u>=-14.3&&u<=10&&v>=-17.85&&v<=FENCE_V(u);
+const M2FT=3.28084;
+// ---------- color: one amber ramp, light→deep = little→lots of sun ----------
+const dark=()=>getComputedStyle(document.documentElement).getPropertyValue('--sheet').trim().toLowerCase()!=='#ffffff';
+const RAMP_L=['#f4f1ea','#f6dfb0','#f1c06b','#e59a32','#c97618','#9a5410','#6e3a0a'];
+const RAMP_D=['#262a27','#4a3a22','#7a5420','#ad731f','#d99327','#f2b545','#ffd88a'];
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function rampRGB(hrs){const R=dark()?RAMP_D:RAMP_L; const x=Math.max(0,Math.min(12,hrs))/2, i=Math.min(5,Math.floor(x)), f=x-i; const a=hex(R[i]),b=hex(R[i+1]); return a.map((c,k)=>Math.round(c+(b[k]-c)*f));}
+const rgb=a=>`rgb(${a[0]},${a[1]},${a[2]})`;
+const inkOn=a=>{const L=(0.2126*a[0]+0.7152*a[1]+0.0722*a[2])/255;return L>0.55?'#1c211f':'#ffffff';};
+const CATS=[[6,'Full sun'],[4,'Part sun'],[2,'Part shade'],[0,'Shade']];
+const cat=h=>CATS.find(c=>h>=c[0])[1];
+
+// ---------- svg scaffold ----------
+const NS="http://www.w3.org/2000/svg", svg=document.getElementById('plan');
+const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;};
+const VB={u0:-23,u1:15.5,v0:-24.5,v1:-3.2};
+svg.setAttribute('viewBox',`${VB.u0} ${-VB.v1} ${VB.u1-VB.u0} ${VB.v1-VB.v0}`);
+const defs=el('defs',{},svg); const cp=el('clipPath',{id:'clip'},defs); el('rect',{x:VB.u0,y:-VB.v1,width:VB.u1-VB.u0,height:VB.v1-VB.v0},cp);
+const root=el('g',{'clip-path':'url(#clip)'},svg);
+const gCanopy=el('g',{},root), gHeat=el('g',{},root), gBase=el('g',{},root), gBeds=el('g',{},root), gLbl=el('g',{},svg), gSun=el('g',{},svg);
+const P=(u,v)=>`${u},${-v}`;
+const polyUV=ptsEN=>ptsEN.map(([E,N])=>{const [u,v]=uv(E,N);return P(u,v);}).join(' ');
+// canopy outlines (EN → uv)
+const fo=E=>-4.03-0.938*(E+23.28);
+const CAN={
+ 1:[[-70,35],[-26,35],[-26,25],[-25.5,2],[-23.3,-4.0],[-20,fo(-20)],[-20,-27],[-70,-27]],
+ 2:[[-20,fo(-20)],[-9,fo(-9)],[-9,-30],[-20,-30]],
+ 3:[[-9,fo(-9)],[-5.54,fo(-5.54)],[0.5,-21],[1,-28],[-3,-35],[-9,-35]],
+ 5:[[-8.5,10.1],[11.5,4.3],[14.3,13.9],[-5.7,19.7]]};
+const canNodes={};
+for(const g in CAN) canNodes[g]=el('polygon',{class:'canopy',points:polyUV(CAN[g])},gCanopy);
+{const [u,v]=uv(-19,3.5); canNodes[11]=el('circle',{class:'canopy',cx:u,cy:-v,r:5},gCanopy);}
+{ // giant arborvitae band
+  let a=[3.75,-14.48], b=[28.96,-1.76]; const L=Math.hypot(b[0]-a[0],b[1]-a[1]), d=[(b[0]-a[0])/L,(b[1]-a[1])/L]; a=[a[0]-2.5*d[0],a[1]-2.5*d[1]];
+  const o=[d[1]*1.3,-d[0]*1.3], w=[d[1]*1.7,-d[0]*1.7];
+  const pts=[[a[0]+o[0]-w[0],a[1]+o[1]-w[1]],[b[0]+o[0]-w[0],b[1]+o[1]-w[1]],[b[0]+o[0]+w[0],b[1]+o[1]+w[1]],[a[0]+o[0]+w[0],a[1]+o[1]+w[1]]];
+  canNodes[4]=el('polygon',{class:'canopy',points:polyUV(pts)},gCanopy);
+}
+// heat / shadow raster (canvas → image)
+const GRID={u0:VB.u0,v1:VB.v1,res:0.5,nu:Math.ceil((VB.u1-VB.u0)/0.5),nv:Math.ceil((VB.v1-VB.v0)/0.5)};
+const cvs=document.createElement('canvas'); cvs.width=GRID.nu; cvs.height=GRID.nv; const ctx=cvs.getContext('2d');
+const heatImg=el('image',{x:GRID.u0,y:-GRID.v1,width:GRID.nu*GRID.res,height:GRID.nv*GRID.res,preserveAspectRatio:'none',style:'image-rendering:auto'},gHeat);
+const cells=[]; for(let i=0;i<GRID.nv;i++)for(let j=0;j<GRID.nu;j++){const u=GRID.u0+(j+.5)*GRID.res, v=GRID.v1-(i+.5)*GRID.res; cells.push({i,j,u,v,inside:inEnclosure(u,v),en:[...en(u,v),0.3]});}
+const insideCells=cells.filter(c=>c.inside);
+// base drawing: fences, structures, shrubs
+el('path',{class:'fence',d:`M${P(-14.35,-13.4)} L${P(-14.35,FENCE_V(-14.35))} L${P(10,FENCE_V(10))} L${P(10,-17.85)} L${P(-14.25,-17.85)} L${P(-14.25,-16.6)}`},gBase);
+el('rect',{class:'bldg',x:-18.6,y:13.4,width:4.35,height:3.2},gBase);
+el('rect',{class:'gh',x:-11.1,y:13.85,width:2.4,height:3.25},gBase);
+for(let k=0;k<14;k++){const u=-8.1+1.3*k; el('circle',{class:'shrub',cx:u,cy:-(HEDGE_V(u)+0.1),r:.5},gBase);}
+for(let k=0;k<9;k++){const u=-7.4+1.725*k; el('circle',{class:'shrub',cx:u,cy:17.3,r:.5},gBase);}
+// beds
+const bedNode={}, bedText={};
+BEDS.forEach(b=>{
+  const n = b.d? el('circle',{class:'bed',cx:b.u,cy:-b.v,r:b.d/2},gBeds) : el('rect',{class:'bed',x:b.u-b.W/2,y:-(b.v+b.L/2),width:b.W,height:b.L,rx:.36},gBeds);
+  n.setAttribute('tabindex',0); n.setAttribute('role','button'); n.addEventListener('click',()=>selectBed(b.id)); n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectBed(b.id)}});
+  bedNode[b.id]=n;
+  const t1=el('text',{class:'lbl bedid','text-anchor':'middle',x:b.u,y:-b.v-(b.d?0.05:0.22),'font-size':b.d?.32:.44},gLbl); t1.textContent=b.id;
+  const t2=el('text',{class:'lbl bedid','text-anchor':'middle',x:b.u,y:-b.v+(b.d?0.32:0.38),'font-size':b.d?.26:.34},gLbl);
+  bedText[b.id]=[t1,t2];
+});
+const lbl=(u,v,t,cls,fs)=>{const e=el('text',{class:'lbl '+(cls||''),'text-anchor':'middle',x:u,y:-v,'font-size':fs||.4},gLbl);e.textContent=t;return e;};
+const srcLbl={};
+lbl(-16.42,-15.1,'Shed','halo',.4); lbl(-9.9,-15.6,'Greenhouse','halo',.32);
+srcLbl[1]=lbl(-15.5,-21.8,'','ctx halo',.42);
+srcLbl[2]=lbl(-3.0,-21.8,'','ctx halo',.42);
+srcLbl[3]=lbl(9.6,-21.8,'','ctx halo',.42);
+srcLbl[4]=lbl(10.2,-4.6,'','ctx halo',.42);
+srcLbl[11]=lbl(-16.4,-5.2,'','ctx halo',.42);
+srcLbl[5]=lbl(-3,-3.8,'','ctx halo',.42);
+// north arrow (drawing is bed-aligned; true north is 43° to the left of up)
+const north=el('g',{class:'north',transform:`translate(${VB.u1-1.4},${-VB.v0-1.4})`},svg);
+el('circle',{r:1},north); const na=el('g',{transform:`rotate(${-ROT_NORTH})`},north);
+el('path',{d:'M0,-0.85 L0.3,0.3 L0,0.1 L-0.3,0.3 Z'},na); const nt=el('text',{class:'lbl','text-anchor':'middle','dominant-baseline':'central','font-size':.38,y:-1.32,'font-weight':600},na); nt.textContent='N';
+// sun direction indicator (shadow mode)
+const sunG=el('g',{opacity:0},gSun); const sunRay=el('line',{class:'sunray'},sunG); const sunDot=el('circle',{class:'sundot',r:.45},sunG);
+
+// ---------- state ----------
+const SEASONS=[['winter','Winter',[2026,12,21]],['spring','Spring',[2026,3,20]],['summer','Summer',[2026,6,21]],['fall','Fall',[2026,9,22]]];
+let day=[2026,6,21], mode='total', minutes=13*60, playing=false, selected=null, lastTotals=null, bedHours={};
+const segWrap=document.getElementById('seasons');
+SEASONS.forEach(([k,name,d])=>{const b=document.createElement('button');b.dataset.k=k;b.innerHTML=`${name}<small>${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d[1]-1]} ${d[2]}</small>`;b.onclick=()=>setDay(d);segWrap.appendChild(b);});
+const dayInput=document.getElementById('day'), timeInput=document.getElementById('time'), totalBtn=document.getElementById('total'), playBtn=document.getElementById('play');
+const pad=n=>String(n).padStart(2,'0');
+function setDay(d){day=d; dayInput.value=`${d[0]}-${pad(d[1])}-${pad(d[2])}`; segWrap.querySelectorAll('button').forEach(b=>{const s=SEASONS.find(x=>x[0]===b.dataset.k)[2];b.setAttribute('aria-pressed',s[1]===d[1]&&s[2]===d[2]);}); setupTime(); render();}
+dayInput.onchange=()=>{const [y,m,d]=dayInput.value.split('-').map(Number); if(y&&m&&d) setDay([y,m,d]);};
+const doy=()=>Math.round((Date.UTC(day[0],day[1]-1,day[2])-Date.UTC(day[0],0,0))/86400000);
+const sunAt=min=>S.solarPosition(S.localToUtcMs(day[0],day[1],day[2],min/60),model.lat,model.lon);
+let rise=360, set=1200;
+function setupTime(){ // find sunrise/sunset (alt > 0) at 5-min resolution
+  rise=null; set=null; for(let m=180;m<=1380;m+=5){const a=sunAt(m).alt; if(a>0&&rise===null)rise=m; if(a>0)set=m;}
+  timeInput.min=rise; timeInput.max=set; timeInput.step=5; if(minutes<rise||minutes>set) minutes=Math.round((rise+set)/2/5)*5; timeInput.value=minutes;
+  updateReadout();
+}
+const fmt=m=>{let h=Math.floor(m/60), mm=Math.round(m%60); const ap=h>=12?'PM':'AM'; h=h%12||12; return `${h}:${pad(mm)} ${ap}`;};
+const compass=a=>['N','NE','E','SE','S','SW','W','NW'][Math.round(a/45)%8];
+function updateReadout(){
+  const s=sunAt(minutes);
+  document.getElementById('legendTime') && (document.getElementById('legendTime').innerHTML = mode==='total'
+    ? `Sunrise <b>${fmt(rise)}</b> · sunset <b>${fmt(set)}</b> · <b>${((set-rise)/60).toFixed(1)} h</b> of daylight`
+    : `<b>${fmt(minutes)}</b> · sun <b>${Math.max(0,s.alt).toFixed(0)}°</b> high in the <b>${compass(s.az)}</b>`);
+}
+// ---------- compute ----------
+function bedPoints(b){const P=[]; if(b.d){for(const [a,c] of [[0,0],[.3,0],[-.3,0],[0,.3],[0,-.3]])P.push([...en(b.u+a,b.v+c),0.5]);return P;}
+  for(let i=0;i<3;i++)for(let j=0;j<5;j++)P.push([...en(b.u+(i-1)*b.W*0.32,b.v+(j-2)*b.L*0.2),0.5]);return P;}
+const BEDPTS=Object.fromEntries(BEDS.map(b=>[b.id,bedPoints(b)]));
+function computeTotals(){
+  const pts=insideCells.map(c=>c.en); const r=S.dailyHours(model,pts,day[0],day[1],day[2],10);
+  const out={cells:r.hours,daylight:r.daylight,beds:{}};
+  for(const b of BEDS){const h=S.dailyHours(model,BEDPTS[b.id],day[0],day[1],day[2],10).hours; let s=0,mn=99,mx=0; for(const x of h){s+=x;mn=Math.min(mn,x);mx=Math.max(mx,x);} out.beds[b.id]={mean:s/h.length,min:mn,max:mx};}
+  return out;
+}
+function paintTotals(t){
+  const img=ctx.createImageData(GRID.nu,GRID.nv);
+  insideCells.forEach((c,k)=>{const a=rampRGB(t.cells[k]); const o=(c.i*GRID.nu+c.j)*4; img.data[o]=a[0];img.data[o+1]=a[1];img.data[o+2]=a[2];img.data[o+3]=235;});
+  ctx.putImageData(img,0,0); heatImg.setAttribute('href',cvs.toDataURL());
+  for(const b of BEDS){const h=t.beds[b.id].mean, a=rampRGB(h); bedNode[b.id].setAttribute('fill',rgb(a)); const ink=inkOn(a); bedText[b.id].forEach(x=>x.style.fill=ink); bedText[b.id][1].textContent=`${h.toFixed(1)} h`;
+    bedNode[b.id].setAttribute('aria-label',`Bed ${b.id}: ${h.toFixed(1)} hours of direct sun, ${cat(h).toLowerCase()}`);}
+  sunG.setAttribute('opacity',0);
+}
+function paintShadows(){
+  const s=sunAt(minutes), d=doy(); const img=ctx.createImageData(GRID.nu,GRID.nv);
+  const shadeRGB=dark()?[0,0,0]:[28,33,31], litRGB=hex(dark()?'#f2b545':'#f6dfb0');
+  for(const c of cells){const T=S.sunlit(model,c.en[0],c.en[1],c.en[2],s,d); const o=(c.i*GRID.nu+c.j)*4;
+    if(T>=0.999){ if(c.inside){img.data[o]=litRGB[0];img.data[o+1]=litRGB[1];img.data[o+2]=litRGB[2];img.data[o+3]=150;} }
+    else {img.data[o]=shadeRGB[0];img.data[o+1]=shadeRGB[1];img.data[o+2]=shadeRGB[2];img.data[o+3]=Math.round((1-T)*(dark()?150:120));}}
+  ctx.putImageData(img,0,0); heatImg.setAttribute('href',cvs.toDataURL());
+  for(const b of BEDS){let s2=0; for(const p of BEDPTS[b.id]) s2+=S.sunlit(model,p[0],p[1],p[2],s,d); const f=s2/BEDPTS[b.id].length;
+    const a=f>0.5?hex(dark()?'#f2b545':'#f6dfb0'):hex(dark()?'#2a2f2c':'#c9cfcb'); bedNode[b.id].setAttribute('fill',rgb(a)); const ink=inkOn(a); bedText[b.id].forEach(x=>x.style.fill=ink); bedText[b.id][1].textContent=f>=0.999?'sun':f<=0.001?'shade':`${Math.round(f*100)}%`;}
+  // sun direction: azimuth → drawing angle (north is 43° left of up)
+  if(s.alt>0){const ang=(s.az-ROT_NORTH)*Math.PI/180, cx=-5,cy=12.5, R=Math.min(12,6+ (90-s.alt)/10); const x=cx+Math.sin(ang)*R, y=cy-Math.cos(ang)*R;
+    sunRay.setAttribute('x1',cx);sunRay.setAttribute('y1',cy);sunRay.setAttribute('x2',x);sunRay.setAttribute('y2',y); sunDot.setAttribute('cx',x);sunDot.setAttribute('cy',y); sunG.setAttribute('opacity',1);}
+  else sunG.setAttribute('opacity',0);
+}
+function render(){
+  updateReadout();
+  if(mode==='total'){ lastTotals=computeTotals(); paintTotals(lastTotals); renderStats(); } else paintShadows();
+}
+// ---------- monthly table ----------
+const MONTHS=[3,4,5,6,7,8,9,10], MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function renderMonths(){
+  const tb=document.getElementById('months');
+  const rows=BEDS.map(b=>({b,h:MONTHS.map(m=>{const r=S.dailyHours(model,BEDPTS[b.id],day[0],m,15,15).hours;let s=0;for(const x of r)s+=x;return s/r.length;})}));
+  bedHours=Object.fromEntries(rows.map(r=>[r.b.id,r.h]));
+  const order=[...rows].sort((a,c)=>a.b.id.localeCompare(c.b.id,undefined,{numeric:true}));
+  tb.innerHTML=`<thead><tr><th>Bed</th>${MONTHS.map(m=>`<th>${MN[m-1]}</th>`).join('')}<th style="text-align:left;padding-left:10px">Summer</th><th style="text-align:left;padding-left:10px">Spring + fall</th></tr></thead><tbody>${order.map(({b,h})=>{
+    const summer=(h[2]+h[3]+h[4]+h[5])/4, cool=(h[0]+h[1]+h[6]+h[7])/4;
+    return `<tr data-id="${b.id}" tabindex="0" class="${selected===b.id?'sel':''}"><td class="id">${b.id}</td>${h.map(x=>{const a=rampRGB(x);return `<td style="background:${rgb(a)};color:${inkOn(a)}">${x.toFixed(1)}</td>`;}).join('')}<td class="cat">${cat(summer)}</td><td class="cat">${cat(cool)}</td></tr>`;}).join('')}</tbody>`;
+  tb.querySelectorAll('tbody tr').forEach(tr=>{tr.onclick=()=>selectBed(tr.dataset.id); tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectBed(tr.dataset.id)}};});
+}
+function selectBed(id){selected=selected===id?null:id; Object.entries(bedNode).forEach(([k,n])=>n.classList.toggle('sel',k===selected)); document.querySelectorAll('#months tbody tr').forEach(tr=>tr.classList.toggle('sel',tr.dataset.id===selected)); renderStats();}
+// ---------- header stats ----------
+function renderStats(){
+  if(!lastTotals)return; const arr=Object.entries(lastTotals.beds).map(([k,v])=>[k,v.mean]).sort((a,b)=>b[1]-a[1]);
+  const full=arr.filter(x=>x[1]>=6).length;
+  const st=selected?[[`${lastTotals.beds[selected].mean.toFixed(1)} h`,`${selected} today`],[`${lastTotals.beds[selected].min.toFixed(1)}–${lastTotals.beds[selected].max.toFixed(1)}`,'h across the bed'],[cat(lastTotals.beds[selected].mean),'category'],[`${(lastTotals.daylight).toFixed(1)} h`,'daylight']]
+    :[[`${full} of 13`,'beds in full sun'],[`${arr[0][0]} · ${arr[0][1].toFixed(1)} h`,'sunniest'],[`${arr[arr.length-1][0]} · ${arr[arr.length-1][1].toFixed(1)} h`,'shadiest'],[`${(lastTotals.daylight).toFixed(1)} h`,'daylight']];
+  document.getElementById('stats').innerHTML=st.map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+}
+// ---------- legend ----------
+function renderLegend(){
+  const L=document.getElementById('legend');
+  const bins=[[0,'0–2'],[2,'2–4'],[4,'4–6'],[6,'6–8'],[8,'8–10'],[10,'10+']];
+  L.innerHTML= mode==='total'
+    ? `<div class="ramp" aria-label="Hours of direct sun">${bins.map(([h,t])=>{const a=rampRGB(h+1);return `<span style="background:${rgb(a)};color:${inkOn(a)}">${t} h</span>`;}).join('')}</div><span>Shade &lt; 2 · part shade 2–4 · part sun 4–6 · full sun 6+</span><span id="legendTime" style="margin-left:auto"></span>`
+    : `<div class="ramp"><span style="background:${rgb(hex(dark()?'#f2b545':'#f6dfb0'))};color:#1c211f">In sun</span><span style="background:var(--shade);color:#fff">In shadow</span></div><span>Dashed line points toward the sun</span><span id="legendTime" style="margin-left:auto"></span>`;
+  updateReadout();
+}
+// ---------- shade sources (editable) ----------
+const EDIT=[[1,40,90],[11,25,70],[2,15,60],[3,40,90],[4,20,50],[5,10,30]];
+function srcText(g){const G=model.groups[g]; return G.on?`${G.name} · ${Math.round(G.top*M2FT)} ft`:'';}
+function renderSources(){
+  const box=document.getElementById('sources');
+  box.innerHTML=EDIT.map(([g,mn,mx])=>{const G=model.groups[g];return `<div class="srow"><div><label for="h${g}">${G.name}</label><div class="kind">${G.kind==='deciduous'?'Deciduous':G.kind==='evergreen'?'Evergreen':'Building'}${g===11?' · unconfirmed':''}</div></div>
+  <div style="display:flex;gap:10px;align-items:center">${g===11?`<span class="tog"><input type="checkbox" id="on11" ${G.on?'checked':''} aria-label="Include the tree beside the shed"></span>`:''}<output id="o${g}">${Math.round(G.top*M2FT)} ft</output></div>
+  <input type="range" id="h${g}" min="${mn}" max="${mx}" step="1" value="${Math.round(G.top*M2FT)}" ${G.on?'':'disabled'}></div>`;}).join('');
+  EDIT.forEach(([g])=>{const r=document.getElementById('h'+g); r.oninput=()=>{model.groups[g].top=r.value/M2FT; document.getElementById('o'+g).textContent=`${r.value} ft`; refreshLabels(); schedule();};});
+  document.getElementById('on11').onchange=e=>{model.groups[11].on=e.target.checked; document.getElementById('h11').disabled=!e.target.checked; canNodes[11].classList.toggle('off',!e.target.checked); refreshLabels(); schedule();};
+}
+function refreshLabels(){for(const g in srcLbl) srcLbl[g].textContent=srcText(g);}
+let timer=null; function schedule(){clearTimeout(timer); document.querySelector('.lower').classList.add('busy'); timer=setTimeout(()=>{render(); renderMonths(); document.querySelector('.lower').classList.remove('busy');},220);}
+// ---------- time controls ----------
+timeInput.oninput=()=>{minutes=+timeInput.value; if(mode!=='shadow'){mode='shadow'; totalBtn.setAttribute('aria-pressed','false'); renderLegend();} updateReadout(); paintShadows();};
+totalBtn.onclick=()=>{stop(); mode='total'; totalBtn.setAttribute('aria-pressed','true'); renderLegend(); render();};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function stop(){playing=false; document.getElementById('playIcon').innerHTML='<path d="M4 2.5v11l9-5.5z"/>'; playBtn.setAttribute('aria-label','Play the day');}
+playBtn.onclick=()=>{ if(playing){stop();return;} playing=true; document.getElementById('playIcon').innerHTML='<path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/>'; playBtn.setAttribute('aria-label','Pause');
+  if(mode!=='shadow'){mode='shadow'; totalBtn.setAttribute('aria-pressed','false'); renderLegend();}
+  if(minutes>=set) minutes=rise;
+  let last=0; const tick=now=>{ if(!playing)return; if(now-last>(reduce?400:70)){ last=now; minutes+=reduce?30:10; if(minutes>set){minutes=set;stop();} timeInput.value=minutes; updateReadout(); paintShadows(); } requestAnimationFrame(tick); }; requestAnimationFrame(tick); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{renderLegend();render();renderMonths();});
+
+// ---------- boot ----------
+refreshLabels(); renderSources(); renderLegend(); setDay([2026,6,21]); renderMonths();
+const pw=document.getElementById('planWrap'); if(pw.scrollWidth>pw.clientWidth) pw.scrollLeft=Math.round((pw.scrollWidth-pw.clientWidth)*0.45);
+})();
+</script>

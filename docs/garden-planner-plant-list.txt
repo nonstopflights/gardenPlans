@@ -1,0 +1,528 @@
+P L A N T S D A S H B O A R D
+Plant Library
+Browse and manage your current beds, wishlist, and seed archive.
+#
+Seed Planter Map
+35
+L I B R A R Y C O N T R O L S
+Search plants...
++ Add Plant
+ALL
+PAST
+WANT
+CURRENT
+|
+ALL TYPES
+|
+Open all
+Close all
+Bean
+4
+WA N T
+Beans
+Contender
+BEAN
+SHORT
+WA N T
+Beans
+Bolero
+BEAN
+SHORT
+WA N T
+Beans
+Dragon Tongue
+BEAN
+SHORT
+WA N T
+Lima Beans
+Dr. Martin
+BEAN
+TALL
+Brassica
+2
+C U R R E N T
+Tray 22
+Broccolini
+Aspabroc
+BRASSICA
+MEDIUM
+SEEDS READY
+C U R R E N T
+Tray 34
+Kale
+Premier Blend
+BRASSICA
+SHORT
+SEEDS READY
+Flower
+6
+C U R R E N T
+Tray 30
+Billy Button
+FLOWER
+SHORT
+SEEDS READY
+WA N T
+Sunflower
+Dwarf Elves Blend
+FLOWER
+SHORT
+WA N T
+Sunflower
+Double Sunking
+FLOWER
+TALL
+WA N T
+Sunflower
+Arcadian Blend Mexican
+FLOWER
+TALL
+C U R R E N T
+Tray 29
+Strawflower
+Roggli Riesen
+FLOWER
+MEDIUM
+SEEDS READY
+WA N T
+Yarrow
+Flowerburst Fruitbowl
+FLOWER
+SHORT
+Greens
+3
+WA N T
+Arugula
+Rocket
+GREENS
+SHORT
+C U R R E N T
+Tray 23
+Mizuna Mustard
+Mizuna
+GREENS
+SHORT
+SEEDS READY
+C U R R E N T
+Tray 32
+Spinach
+Bloomsdale
+GREENS
+SHORT
+SEEDS READY
+Herb
+11
+C U R R E N T
+Tray 26
+Cumin
+HERB
+SHORT
+SEEDS READY
+C U R R E N T
+Tray 24
+Thyme, English
+HERB
+SHORT
+SEEDS READY
+C U R R E N T
+Tray 21
+Bergamot
+HERB
+MEDIUM
+WA N T
+Oregano
+Italian
+HERB
+SHORT
+WA N T
+Rosemary
+Common Rosemary
+HERB
+MEDIUM
+WA N T
+Broadleaf Sage
+Common Sage
+HERB
+SHORT
+C U R R E N T
+Tray 25
+Dill
+Tetra
+HERB
+SHORT
+SEEDS READY
+C U R R E N T
+Tray 20
+Chives
+Common Chives
+HERB
+SHORT
+SEEDS READY
+C U R R E N T
+Tray 22
+Chamomile
+German
+HERB
+SHORT
+SEEDS READY
+C U R R E N T
+Tray 27
+Cilantro
+Slow Bolt
+HERB
+SHORT
+SEEDS READY
+WA N T
+Basil
+Genovese
+HERB
+SHORT
+Lettuce
+2
+C U R R E N T
+36
+W I S H L I S T
+18
+S AV E D
+S E E D S
+33
+P A S T
+1
+
+=====
+C U R R E N T
+Tray 21
+Lettuce mesclun
+LETTUCE
+SHORT
+SEEDS READY
+C U R R E N T
+Tray 33
+Lettuce
+Buttercrunch Butterhead
+LETTUCE
+SHORT
+SEEDS READY
+Melon
+1
+WA N T
+Cantaloupe
+Hale's Best Jumbo
+MELON
+SHORT
+Onion
+6
+C U R R E N T
+White Lisbon
+Bunching/Scallion Onion
+ONION
+SHORT
+SEEDS READY
+C U R R E N T
+Tray 1
+Onion
+Shallot Zebrune
+ONION
+SHORT
+SEEDS READY
+C U R R E N T
+Tray 2
+Red Amposta Bulb Onion
+Red Amposta
+ONION
+SHORT
+SEEDS READY
+C U R R E N T
+Tray 3
+Yellow Sweet Spanish Utah
+Bulb Onion
+Yellow Sweet Spanish
+ONION
+SHORT
+SEEDS READY
+PA S T
+Onion
+Ishikura
+ONION
+SHORT
+C U R R E N T
+Tray 13
+onion
+warrior
+ONION
+SHORT
+SEEDS READY
+Other
+3
+C U R R E N T
+Tray 31
+Szechuan Peppercorn
+OTHER
+TALL
+SEEDS READY
+WA N T
+Turmeric
+OTHER
+MEDIUM
+C U R R E N T
+Tray 18
+Ginger
+OTHER
+MEDIUM
+Pepper
+6
+C U R R E N T
+Tray 19
+Thai pepper
+Big Thai hybrid
+PEPPER
+MEDIUM
+SEEDS READY
+C U R R E N T
+Tray 5
+Ancho Poblano Chile Pepper
+Heirloom
+PEPPER
+SHORT
+SEEDS READY
+C U R R E N T
+Tray 7
+Jalapeño Pepper
+Early Jalapeño
+PEPPER
+MEDIUM
+SEEDS READY
+C U R R E N T
+Tray 6
+Pasilla Bajio Chilaca Chile
+Pepper
+Pasilla Bajio
+PEPPER
+MEDIUM
+SEEDS READY
+C U R R E N T
+Tray 4
+Shishito Chile Pepper
+Shishito
+PEPPER
+MEDIUM
+SEEDS READY
+C U R R E N T
+Tray 17
+Biquinho Pepper
+Yellow
+PEPPER
+SHORT
+SEEDS READY
+Root Vegetable
+1
+C U R R E N T
+Tray 28
+Beet
+Gourmet Blend
+ROOT VEGETABLE
+SHORT
+SEEDS READY
+Squash
+3
+WA N T
+Summer Squash
+Emerald Delight
+SQUASH
+SHORT
+WA N T
+Red Kuri
+Hokkaido
+SQUASH
+SHORT
+WA N T
+Squash
+Summer Golden Zucchini
+SQUASH
+SHORT
+Tomato
+5
+C U R R E N T
+Tray 11
+C U R R E N T
+Tray 14
+C U R R E N T
+Tray 10
+C U R R E N T
+Tray 16
+
+=====
+Heirloom Yellow Pear
+Tomato
+TOMATO
+MEDIUM
+Tomato
+Costoluto Genovese Pomodoro
+TOMATO
+TALL
+SEEDS READY
+Tomato
+Cherokee Purple
+TOMATO
+TALL
+SEEDS READY
+Tomato
+Buratino
+TOMATO
+TALL
+SEEDS READY
+C U R R E N T
+Tray 15
+Tomato
+Mushroom Basket
+TOMATO
+TALL
+SEEDS READY
+Vegetable
+2
+C U R R E N T
+Tray 9
+Artichoke
+Green Globe Improved
+VEGETABLE
+MEDIUM
+SEEDS READY
+C U R R E N T
+Tray 8
+Tomatillo
+Grande Rio Verde
+VEGETABLE
+MEDIUM
+SEEDS READY
+Planting Calendar
+Based on Lancaster, PA frost dates 
+Last frost: Apr 28 ·
+First frost: Oct 11
+Start Indoors
+Transplant
+Direct Sow
+Harvest
+Last Frost
+First Frost
+White Lisbon B…
+Lettuce mesclun
+Szechuan Pepp…
+Billy Button
+Cumin
+Thyme, English
+Bergamot
+Heirloom Yello…
+Thai pepper
+Big Thai hybrid
+Onion
+Shallot Zebrune
+Turmeric
+Ginger
+Oregano
+Italian
+Red Amposta B…
+Red Amposta
+Yellow Sweet S…
+Yellow Sweet Spa…
+Ancho Poblano …
+Heirloom
+Artichoke
+Green Globe Impr…
+Jalapeño Pepper
+Early Jalapeño
+Pasilla Bajio Chi…
+Pasilla Bajio
+Shishito Chile P…
+Shishito
+Tomatillo
+Grande Rio Verde
+Summer Squash
+Emerald Delight
+Rosemary
+Common Rosemary
+Broadleaf Sage
+Common Sage
+Dill
+Tetra
+Broccolini
+Aspabroc
+Lettuce
+Buttercrunch Butt…
+Arugula
+Rocket
+Kale
+Premier Blend
+Mizuna Mustard
+Mizuna
+Spinach
+Bloomsdale
+Cantaloupe
+Hale's Best Jumbo
+Chives
+Common Chives
+Tomato
+Costoluto Genove…
+Chamomile
+German
+Tomato
+Cherokee Purple
+Sunflower
+Dwarf Elves Blend
+Beans
+Contender
+Beans
+Bolero
+Beans
+Dragon Tongue
+Lima Beans
+Dr. Martin
+Sunflower
+Double Sunking
+Sunflower
+Arcadian Blend Me…
+Red Kuri
+Hokkaido
+Strawflower
+Roggli Riesen
+Tomato
+Buratino
+Cilantro
+Slow Bolt
+Beet
+Gourmet Blend
+Onion
+Ishikura
+Basil
+Genovese
+Biquinho Pepper
+Jan
+Feb
+Mar
+Apr
+May
+Jun
+Jul
+Aug
+Sep
+Oct
+Nov
+Dec
+GP
+Garden Planner
+Dashboard
+Plants
+Beds
+Journal
+Settings
+Spring 2026
+
+=====
+Yellow
+Squash
+Summer Golden Z…
+Yarrow
+Flowerburst Fruitb…
+Tomato
+Mushroom Basket
+onion
+warrior
