@@ -11,8 +11,8 @@ using UnityEngine.Rendering.Universal;
 namespace Garden.EditorTools
 {
     /// <summary>
-    /// Builds Assets/Garden/Scenes/GardenWalk.unity from the scan and garden_world.json:
-    /// scan with colliders, surrounding terrain and trees, shadow casters, beds, real sun, player, and the visual baseline.
+    /// Builds Assets/Garden/Scenes/GardenWalk.unity from garden_world.json and the traced plan: a stylized garden
+    /// (see GardenStyle), the scan as a hidden reference layer, the real sun, the player and the visual baseline.
     /// Writes a report and two reference renders to Logs/ (outside Assets, not committed).
     /// </summary>
     public static class GardenSceneBuilder
@@ -21,7 +21,7 @@ namespace Garden.EditorTools
         public const string ScenePath = Root + "/Scenes/GardenWalk.unity";
         const string ScanPath = Root + "/Scan/garden_scan.gltf";
         const string DataPath = Root + "/Data/garden_world.json";
-        const string GenDir = Root + "/Generated";
+        public const string GenDir = Root + "/Generated";
 
         [MenuItem("Garden/Rebuild Walk Scene")]
         public static void Build()
@@ -47,8 +47,12 @@ namespace Garden.EditorTools
 
         static void BuildInternal(StringBuilder log)
         {
-            foreach (var d in new[] { Root + "/Scenes", GenDir })
-                if (!AssetDatabase.IsValidFolder(d)) AssetDatabase.CreateFolder(Root, Path.GetFileName(d));
+            if (!AssetDatabase.IsValidFolder(Root + "/Scenes")) AssetDatabase.CreateFolder(Root, "Scenes");
+            // Everything under Generated is rebuilt from scratch each time.
+            if (AssetDatabase.IsValidFolder(GenDir)) AssetDatabase.DeleteAsset(GenDir);
+            AssetDatabase.CreateFolder(Root, "Generated");
+            AssetDatabase.CreateFolder(GenDir, "Materials");
+            AssetDatabase.CreateFolder(GenDir, "Meshes");
 
             var data = JsonUtility.FromJson<GardenWorldData>(File.ReadAllText(DataPath));
 
@@ -72,48 +76,48 @@ namespace Garden.EditorTools
             foreach (var c in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) Object.DestroyImmediate(c.gameObject);
             foreach (var v in Object.FindObjectsByType<Volume>(FindObjectsSortMode.None)) Object.DestroyImmediate(v.gameObject);
 
-            // ---- the scan
+            // ---- the stylized garden: ground, beds, structures, borders and trees, all from the data and the traced plan
+            var garden = GardenStyle.Build(data, litShader, log, out var groundCollider);
+
+            // ---- the scan, kept as a hidden reference layer (T in Play mode, or tick it on in the Hierarchy)
+            var reference = new GameObject("Reference");
             var scan = (GameObject)PrefabUtility.InstantiatePrefab(scanAsset);
-            scan.name = "Garden Scan";
-            var scanColliders = new List<Collider>();
-            foreach (var mf in scan.GetComponentsInChildren<MeshFilter>())
-            {
-                var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; scanColliders.Add(mc);
-                var mr = mf.GetComponent<MeshRenderer>(); mr.shadowCastingMode = ShadowCastingMode.TwoSided; mr.receiveShadows = true;
-            }
-            log.AppendLine($"scan parts: {scanColliders.Count}, bounds {Bounds(scan)}");
-
-            // ---- surroundings: terrain with the modelled trees, shadow-only casters, the tree by the shed
-            var world = new GameObject("Surroundings");
-            BuildTerrain(data, litShader, world.transform, log);
-            BuildCasters(data, litShader, world.transform);
-            BuildShedTree(data, litShader, world.transform);
-
-            // ---- beds
-            var beds = new GameObject("Beds");
-            foreach (var b in data.beds)
-            {
-                var go = new GameObject("Bed " + b.id);
-                go.transform.SetParent(beds.transform, false);
-                go.transform.position = new Vector3(b.pos[0], b.pos[1] + 0.35f, b.pos[2]);
-                var m = go.AddComponent<BedMarker>(); m.bedId = b.id; m.width = b.w; m.length = b.l; m.round = b.round;
-            }
+            scan.name = "Scan (reference)";
+            scan.transform.SetParent(reference.transform, true);
+            foreach (var mr in scan.GetComponentsInChildren<MeshRenderer>()) mr.shadowCastingMode = ShadowCastingMode.Off;
+            scan.SetActive(false);
+            var toggle = reference.AddComponent<ScanToggle>();
+            toggle.scan = scan; toggle.hideWhileScanShown = new[] { garden };
+            log.AppendLine($"scan: kept as a hidden reference ({scan.GetComponentsInChildren<MeshFilter>(true).Length} parts, no colliders); T toggles it in Play mode");
 
             // ---- sun and sky
             var light = Object.FindFirstObjectByType<Light>();
             if (light == null) light = new GameObject("Sun").AddComponent<Light>();
-            light.name = "Sun"; light.type = LightType.Directional; light.shadows = LightShadows.Soft; light.shadowStrength = 0.9f;
+            light.name = "Sun"; light.type = LightType.Directional; light.shadows = LightShadows.Soft; light.shadowStrength = 0.85f;
             var sun = light.gameObject.AddComponent<SunController>();
             sun.latitude = data.latitude; sun.longitude = data.longitude; sun.uBearing = data.uBearing; sun.Apply();
             log.AppendLine($"sun on {sun.year}-{sun.month:00}-{sun.day:00} {sun.hour:0.0}h: altitude {sun.Current.Altitude:0.0}°, azimuth {sun.Current.Azimuth:0.0}°, light forward {light.transform.forward}");
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.78f, 0.84f, 0.92f);
-            RenderSettings.ambientEquatorColor = new Color(0.58f, 0.63f, 0.56f);
-            RenderSettings.ambientGroundColor = new Color(0.30f, 0.34f, 0.25f);
+            RenderSettings.ambientSkyColor = Palette.AmbientSky;
+            RenderSettings.ambientEquatorColor = Palette.AmbientMid;
+            RenderSettings.ambientGroundColor = Palette.AmbientFloor;
             RenderSettings.fog = true; RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 90f; RenderSettings.fogEndDistance = 260f;
-            RenderSettings.fogColor = new Color(0.87f, 0.90f, 0.92f);
+            RenderSettings.fogStartDistance = 60f; RenderSettings.fogEndDistance = 220f;
+            RenderSettings.fogColor = Palette.Horizon;
             RenderSettings.sun = light;
+            var skyShader = Shader.Find("Skybox/Procedural");
+            if (skyShader != null)
+            {
+                var sky = new Material(skyShader) { name = "GardenSky" };
+                sky.SetColor("_SkyTint", Palette.SkyTint);
+                sky.SetColor("_GroundColor", Palette.SkyGround);
+                sky.SetFloat("_Exposure", 1.2f);
+                sky.SetFloat("_AtmosphereThickness", 0.85f);
+                sky.SetFloat("_SunSize", 0.035f);
+                AssetDatabase.CreateAsset(sky, GenDir + "/Materials/GardenSky.mat");
+                RenderSettings.skybox = sky;
+            }
+            else Debug.LogWarning("[Garden] Skybox/Procedural shader not found; keeping the default sky.");
 
             // ---- post-processing
             var volGo = new GameObject("Global Volume");
@@ -123,7 +127,7 @@ namespace Garden.EditorTools
             // ---- player
             var spawn = new Vector3(data.spawn[0], 0f, data.spawn[2]);
             Physics.SyncTransforms();
-            float ground = GroundAt(spawn, scanColliders, out bool hitGround);
+            float ground = GroundAt(spawn, new List<Collider> { groundCollider }, out bool hitGround);
             var player = new GameObject("Player");
             player.transform.position = new Vector3(spawn.x, ground + 0.05f, spawn.z);
             var look = new Vector3(data.spawnLookAt[0], 0f, data.spawnLookAt[2]) - spawn; look.y = 0f;
@@ -139,6 +143,7 @@ namespace Garden.EditorTools
             camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             var walker = player.AddComponent<FirstPersonWalker>(); walker.eyes = eyes.transform;
             log.AppendLine($"spawn ground hit: {hitGround}, player at {player.transform.position}, facing {player.transform.forward}");
+            log.AppendLine("shadows: cast by the stylized geometry (the scan is hidden and casts none)");
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -148,9 +153,25 @@ namespace Garden.EditorTools
             // ---- reference renders for checking the build
             Directory.CreateDirectory("Logs");
             Capture(cam, "Logs/garden_view.png", 1600, 900);
+            CaptureOverview(cam, "Logs/garden_overview.png");
             CaptureTopDown(data, "Logs/garden_top.png");
             EditorSceneManager.SaveScene(scene, ScenePath); // the check render's temporary objects are gone; leave the scene clean
-            log.AppendLine("renders: Logs/garden_view.png, Logs/garden_top.png");
+            log.AppendLine("renders: Logs/garden_view.png, Logs/garden_overview.png, Logs/garden_top.png");
+        }
+
+        /// <summary>A raised three-quarter view over the shed corner, looking across the whole yard.</summary>
+        static void CaptureOverview(Camera eyes, string file)
+        {
+            var go = Object.Instantiate(eyes.gameObject);
+            go.name = "OverviewCheck";
+            Object.DestroyImmediate(go.GetComponent<AudioListener>());
+            go.tag = "Untagged";
+            var cam = go.GetComponent<Camera>();
+            var from = new Vector3(19f, 5.5f, 5f);
+            cam.transform.SetPositionAndRotation(from, Quaternion.LookRotation(new Vector3(4f, -1f, 14f) - from, Vector3.up));
+            cam.fieldOfView = 58f;
+            Capture(cam, file, 1600, 900);
+            Object.DestroyImmediate(go);
         }
 
         static string Bounds(GameObject go)
@@ -168,103 +189,15 @@ namespace Garden.EditorTools
             return hit ? best : 0f;
         }
 
-        static Material SaveMaterial(Shader shader, string name, Color color, bool twoSided)
-        {
-            string path = $"{GenDir}/{name}.mat";
-            AssetDatabase.DeleteAsset(path);
-            var m = new Material(shader) { name = name };
-            m.SetColor("_BaseColor", color);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.05f);
-            if (twoSided && m.HasProperty("_Cull")) { m.SetFloat("_Cull", (float)CullMode.Off); m.doubleSidedGI = true; }
-            AssetDatabase.CreateAsset(m, path);
-            return m;
-        }
-
-        static void BuildTerrain(GardenWorldData data, Shader lit, Transform parent, StringBuilder log)
-        {
-            var t = data.terrain;
-            var verts = new Vector3[t.vertices.Length / 3];
-            for (int i = 0; i < verts.Length; i++) verts[i] = new Vector3(t.vertices[3 * i], t.vertices[3 * i + 1], t.vertices[3 * i + 2]);
-            var mesh = new Mesh { name = "Garden Terrain", indexFormat = IndexFormat.UInt32 };
-            mesh.vertices = verts;
-            mesh.subMeshCount = t.parts.Length;
-            for (int s = 0; s < t.parts.Length; s++) mesh.SetTriangles(t.parts[s].triangles, s);
-            mesh.RecalculateNormals();
-            float upness = mesh.normals.Sum(n => n.y);
-            if (upness < 0f) // winding came out inverted; flip so the ground faces up
-            {
-                for (int s = 0; s < t.parts.Length; s++)
-                {
-                    var tri = mesh.GetTriangles(s);
-                    for (int i = 0; i < tri.Length; i += 3) (tri[i + 1], tri[i + 2]) = (tri[i + 2], tri[i + 1]);
-                    mesh.SetTriangles(tri, s);
-                }
-                mesh.RecalculateNormals();
-            }
-            mesh.RecalculateBounds();
-            log.AppendLine($"terrain: {verts.Length} verts, {t.parts.Length} parts, winding {(upness < 0f ? "flipped" : "as written")}");
-            string meshPath = GenDir + "/GardenTerrain.asset";
-            AssetDatabase.DeleteAsset(meshPath); AssetDatabase.CreateAsset(mesh, meshPath);
-
-            var go = new GameObject("Terrain and Trees");
-            go.transform.SetParent(parent, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = t.parts.Select(p =>
-            {
-                ColorUtility.TryParseHtmlString(p.color, out var c);
-                return SaveMaterial(lit, "Terrain_" + p.cls, c, false);
-            }).ToArray();
-            mr.shadowCastingMode = ShadowCastingMode.TwoSided;
-            go.AddComponent<MeshCollider>().sharedMesh = mesh;
-        }
-
-        static void BuildCasters(GardenWorldData data, Shader lit, Transform parent)
-        {
-            var root = new GameObject("Shadow Casters (shed, back border)");
-            root.transform.SetParent(parent, false);
-            var mat = SaveMaterial(lit, "ShadowCaster", Color.gray, false);
-            var rot = Quaternion.LookRotation(GardenFrame.North, Vector3.up);
-            float s = data.casterSize;
-            for (int i = 0; i + 3 < data.casters.Length; i += 4)
-            {
-                float x = data.casters[i], y = data.casters[i + 1], z = data.casters[i + 2], h = data.casters[i + 3];
-                var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                Object.DestroyImmediate(box.GetComponent<Collider>());
-                box.name = "Caster"; box.transform.SetParent(root.transform, false);
-                box.transform.SetPositionAndRotation(new Vector3(x, y + h / 2f, z), rot);
-                box.transform.localScale = new Vector3(s, h, s);
-                var r = box.GetComponent<MeshRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
-            }
-        }
-
-        static void BuildShedTree(GardenWorldData data, Shader lit, Transform parent)
-        {
-            var st = data.shedTree;
-            var root = new GameObject("Tree by the shed (unconfirmed)"); root.transform.SetParent(parent, false);
-            var crown = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Object.DestroyImmediate(crown.GetComponent<Collider>());
-            crown.name = "Crown"; crown.transform.SetParent(root.transform, false);
-            crown.transform.position = new Vector3(st.crown[0], st.crown[1], st.crown[2]);
-            crown.transform.localScale = new Vector3(st.crownScale[0], st.crownScale[1], st.crownScale[2]) * 2f; // sphere primitive is 1 m across
-            crown.GetComponent<MeshRenderer>().sharedMaterial = SaveMaterial(lit, "TreeCrown", new Color32(0x5d, 0x7a, 0x44, 0xff), false);
-            var trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            trunk.name = "Trunk"; trunk.transform.SetParent(root.transform, false);
-            trunk.transform.position = new Vector3(st.trunk[0], st.trunk[1], st.trunk[2]);
-            trunk.transform.localScale = new Vector3(0.64f, st.trunkHeight / 2f, 0.64f); // cylinder primitive is 2 m tall
-            trunk.GetComponent<MeshRenderer>().sharedMaterial = SaveMaterial(lit, "TreeTrunk", new Color32(0x5b, 0x4a, 0x3a, 0xff), false);
-        }
-
         static VolumeProfile BuildProfile()
         {
             string path = GenDir + "/GardenVolume.asset";
-            AssetDatabase.DeleteAsset(path);
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             AssetDatabase.CreateAsset(profile, path);
             var tone = profile.Add<Tonemapping>(true); tone.mode.Override(TonemappingMode.ACES);
-            var bloom = profile.Add<Bloom>(true); bloom.intensity.Override(0.6f); bloom.threshold.Override(0.9f);
+            var bloom = profile.Add<Bloom>(true); bloom.intensity.Override(0.3f); bloom.threshold.Override(1.1f);
             var vig = profile.Add<Vignette>(true); vig.intensity.Override(0.22f); vig.smoothness.Override(0.4f);
-            var col = profile.Add<ColorAdjustments>(true); col.postExposure.Override(0.15f); col.saturation.Override(6f);
+            var col = profile.Add<ColorAdjustments>(true); col.postExposure.Override(0.1f); col.saturation.Override(8f); col.contrast.Override(5f);
             foreach (var c in profile.components) { c.hideFlags = HideFlags.HideInInspector | HideFlags.HideInHierarchy; AssetDatabase.AddObjectToAsset(c, profile); }
             EditorUtility.SetDirty(profile);
             return profile;
@@ -285,13 +218,13 @@ namespace Garden.EditorTools
             Object.DestroyImmediate(tex); rt.Release(); Object.DestroyImmediate(rt);
         }
 
-        /// <summary>Top-down render with the measured bed outlines drawn over the scan, to check that the two line up.</summary>
+        /// <summary>Top-down render with the measured bed outlines drawn over the stylized garden, to check that the two line up.</summary>
         static void CaptureTopDown(GardenWorldData data, string file)
         {
             var temp = new List<GameObject>();
             var unlit = Shader.Find("Universal Render Pipeline/Unlit");
             Material mark = unlit != null ? new Material(unlit) : null;
-            if (mark != null) mark.SetColor("_BaseColor", new Color(1f, 0.35f, 0.1f));
+            if (mark != null) mark.SetColor("_BaseColor", Palette.Poppy);
             else Debug.LogWarning("[Garden] URP Unlit shader not found; top-down check render has no bed outlines.");
             if (mark != null)
                 foreach (var b in data.beds)
