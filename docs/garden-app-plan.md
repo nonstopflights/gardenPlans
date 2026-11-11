@@ -71,8 +71,8 @@ programme is only needed for TestFlight, App Store, or iCloud sync.
   resting with a note) and `data/plants.json` (the 15 placed plants: variety, family, tray,
   height, seed status, bed, season), each with a schema. Both were taken from the MacSeason
   and MacPlants boards; the scraped Garden Planner list is too garbled to parse reliably
-  (split tomato records, a mislabelled tray 33), so it stays reference only. Waiting on the
-  user to confirm the lists.
+  (split tomato records, a mislabelled tray 33), so it stays reference only. The user
+  confirmed both lists on 2026-11-11.
 - GardenKit: `SeasonPlan`, `Plant`, `HeightClass`, `GardenSeason`, `SunByTimeOfDay`,
   `CropShade`, and `Garden` (everything loaded, beds in natural order, `hours(bed, month:)`,
   `problems` for cross-file checks). `GardenStore.load()` returns it.
@@ -81,11 +81,28 @@ programme is only needed for TestFlight, App Store, or iCloud sync.
 - 14 tests pass: 13 beds, 8 months, A4 June = 9.32 h, frost Apr 28 / Oct 11, time-of-day bins
   sum to the total, crop-shade lookups, tall beds A1/A2/B1/B2, 15 plants.
 
-### Phase 2 — Sun engine
-- Port solar position, DST and sunrise/sunset from `site/sun.js` to `SunEngine.swift`.
-- Generate a fixture with Node (`scripts/sun/check_solar.js` extended to dump JSON) and
-  assert the Swift port matches within 0.01°.
-- Done when: tests pass for the solstices, equinoxes and three arbitrary times.
+### Phase 2 — Sun engine (done)
+- `SunEngine.swift`: NOAA solar position with refraction, US Eastern DST, local time → UTC,
+  day of year, sunrise / solar noon / sunset (upper limb on the horizon).
+- `ShadowModel.swift`: decodes `dsm.json`, ray-marches direct sun through it (leaf-out
+  curve for deciduous trees, glass lets 60 % through), `dailyHours` for any points, the
+  bed sample points used by `compute.js`, and groups that can be switched off for what-ifs.
+- `scripts/sun/fixture.js` dumps reference values from `site/sun.js` into
+  `app/Tests/GardenKitTests/Fixtures/sun.json`.
+- 7 tests: 128 positions (solstices and equinoxes every half hour, four arbitrary times)
+  within 0.01°, DST transitions 2025–2028, sunrise/sunset within one second (June 21:
+  5:37 AM – 8:37 PM), leaf curve, and the Swift shadow model reproduces `bed_results.json`
+  to within 0.005 h (every bed in June, A4 every month). Removing the oaks adds sun.
+
+### Phase 2b — Editing plants and planting
+Requested 2026-11-11: a way to add, change and remove plants and their details, and the
+season plan per bed.
+- Edits stay in the data-contract format so a later iOS or web client reads the same files:
+  GardenKit gets a writer that saves `plants.json` / `planting.json`, validates them against
+  the same rules, and rewrites `manifest.json` (sizes, SHA-256).
+- Mac UI: Plants table with an inspector form (name, variety, family, tray, height, seeds
+  ready, bed, season, notes), add/duplicate/delete with undo, and an editable season grid.
+- Storage location and fields: decided with the user before building.
 
 ### Phase 3 — Mac shell and the three flat screens
 - `NavigationSplitView`: sidebar (Walkthrough, Plan and sun, Season, Plants, bed list with

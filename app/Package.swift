@@ -22,7 +22,8 @@ let package = Package(
         ),
         .testTarget(
             name: "GardenKitTests",
-            dependencies: ["GardenKit"]
+            dependencies: ["GardenKit"],
+            resources: [.copy("Fixtures")]
         ),
     ]
 )
