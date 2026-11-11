@@ -66,15 +66,20 @@ programme is only needed for TestFlight, App Store, or iCloud sync.
 - Still to do: an Xcode app target around the package for signing and an icon, and an iOS
   simulator runtime (Xcode > Settings > Components) before the iPhone phase.
 
-### Phase 1 — Data layer
-- Codable models: `Bed`, `SunResult`, `DirectionSplit`, `CropShade`, `Plant`, `SeasonPlan`.
-- New `data/planting.json` (per-bed spring/summer/fall text, height class, resting flag) and
-  `data/plants.json` (name, family, tray, height, seed status, bed), extracted from the
-  design boards and `docs/garden-planner-plant-list.txt`. Ask the user to confirm the
-  extracted lists once, since they were hand-entered in the design.
-- `GardenStore` (`@Observable`): loads everything, exposes selected bed, month, season.
-- Done when: unit tests load every file and check 13 beds, 8 months, and known values
-  (A4 June = 9.3 h, frost dates Apr 28 / Oct 11).
+### Phase 1 — Data layer (done)
+- Contract 1.1.0 adds `data/planting.json` (per bed: height class, spring/summer/fall crop or
+  resting with a note) and `data/plants.json` (the 15 placed plants: variety, family, tray,
+  height, seed status, bed, season), each with a schema. Both were taken from the MacSeason
+  and MacPlants boards; the scraped Garden Planner list is too garbled to parse reliably
+  (split tomato records, a mislabelled tray 33), so it stays reference only. Waiting on the
+  user to confirm the lists.
+- GardenKit: `SeasonPlan`, `Plant`, `HeightClass`, `GardenSeason`, `SunByTimeOfDay`,
+  `CropShade`, and `Garden` (everything loaded, beds in natural order, `hours(bed, month:)`,
+  `problems` for cross-file checks). `GardenStore.load()` returns it.
+- The app's `@Observable GardenModel` holds the `Garden` plus the shared selection: section,
+  bed, month and the season that month falls in.
+- 14 tests pass: 13 beds, 8 months, A4 June = 9.32 h, frost Apr 28 / Oct 11, time-of-day bins
+  sum to the total, crop-shade lookups, tall beds A1/A2/B1/B2, 15 plants.
 
 ### Phase 2 — Sun engine
 - Port solar position, DST and sunrise/sunset from `site/sun.js` to `SunEngine.swift`.

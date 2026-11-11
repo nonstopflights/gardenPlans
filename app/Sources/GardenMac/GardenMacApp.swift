@@ -29,24 +29,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 @MainActor @Observable
 final class GardenModel {
-    var site: SiteInfo?
-    var beds: [Bed] = []
-    var sun: [String: BedSun] = [:]
-    var contractVersion = ""
+    private(set) var garden: Garden?
+    var error: String?
     // The selection lives here (not in view @State) so every screen shares it.
     var section: Section = .sun
+    var selectedBed: String? = "A4"
     var monthIndex = 3 // June
-    var error: String?
+
+    var site: SiteInfo? { garden?.site }
+    var beds: [Bed] { garden?.beds ?? [] }
+    var sun: [String: BedSun] { garden?.sun ?? [:] }
+    var contractVersion: String { garden?.contractVersion ?? "" }
+    /// Calendar month (3-10) for `monthIndex`.
+    var month: Int { garden?.months[safe: monthIndex] ?? 6 }
+    /// Planting season the selected month falls in.
+    var season: GardenSeason { GardenSeason(month: month) ?? .summer }
 
     init() {
         do {
-            let store = try GardenStore()
-            contractVersion = store.manifest.contractVersion
-            site = try store.site()
-            beds = try store.beds().sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
-            sun = try store.sunHours()
+            let garden = try GardenStore().load()
+            self.garden = garden
+            if !garden.problems.isEmpty { error = garden.problems.joined(separator: "\n") }
         } catch {
             self.error = String(describing: error)
         }
     }
+}
+
+extension Array {
+    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }

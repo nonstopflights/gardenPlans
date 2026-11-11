@@ -76,4 +76,73 @@ public struct GardenStore: Sendable {
     public func site() throws -> SiteInfo { try decode(SiteInfo.self, id: "site") }
     public func beds() throws -> [Bed] { try decode([Bed].self, id: "beds") }
     public func sunHours() throws -> [String: BedSun] { try decode([String: BedSun].self, id: "sunHours") }
+    /// bed → calendar month → when the sun arrives.
+    public func sunByTimeOfDay() throws -> [String: [Int: SunByTimeOfDay]] {
+        try decode([String: [String: SunByTimeOfDay]].self, id: "sunByTimeOfDay").mapValues { months in
+            Dictionary(uniqueKeysWithValues: months.compactMap { key, value in Int(key).map { ($0, value) } })
+        }
+    }
+    public func cropShade() throws -> CropShade { try decode(CropShade.self, id: "cropShade") }
+    public func planting() throws -> SeasonPlan { try decode(SeasonPlan.self, id: "planting") }
+    public func plants() throws -> [Plant] { try decode([Plant].self, id: "plants") }
+
+    /// Everything the flat screens need, loaded and checked in one go.
+    public func load() throws -> Garden {
+        try Garden(site: site(), beds: beds(), sun: sunHours(), sunByTimeOfDay: sunByTimeOfDay(),
+                   cropShade: cropShade(), planting: planting(), plants: plants(),
+                   contractVersion: manifest.contractVersion)
+    }
+}
+
+/// The loaded garden: read-only data plus lookups shared by every client.
+public struct Garden: Sendable {
+    public let site: SiteInfo
+    /// Beds in natural order (A1, A2 … A6, B1 … B6, R).
+    public let beds: [Bed]
+    public let sun: [String: BedSun]
+    public let sunByTimeOfDay: [String: [Int: SunByTimeOfDay]]
+    public let cropShade: CropShade
+    public let planting: SeasonPlan
+    public let plants: [Plant]
+    public let contractVersion: String
+
+    public init(site: SiteInfo, beds: [Bed], sun: [String: BedSun],
+                sunByTimeOfDay: [String: [Int: SunByTimeOfDay]], cropShade: CropShade,
+                planting: SeasonPlan, plants: [Plant], contractVersion: String) {
+        self.site = site
+        self.beds = beds.sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
+        self.sun = sun
+        self.sunByTimeOfDay = sunByTimeOfDay
+        self.cropShade = cropShade
+        self.planting = planting
+        self.plants = plants
+        self.contractVersion = contractVersion
+    }
+
+    /// Calendar months the sun results cover (March–October).
+    public var months: [Int] { site.months }
+
+    /// Sun hours per day for a bed in a calendar month.
+    public func hours(_ bed: String, month: Int) -> Double? {
+        guard let i = months.firstIndex(of: month), let monthly = sun[bed]?.monthly, i < monthly.count else { return nil }
+        return monthly[i]
+    }
+
+    public func plants(in bed: String) -> [Plant] { plants.filter { $0.bed == bed } }
+    public func plan(for bed: String) -> SeasonPlan.BedPlan? { planting.bed(bed) }
+
+    /// Data problems a client should surface: beds missing from a file, or plants in unknown beds.
+    public var problems: [String] {
+        let ids = Set(beds.map(\.id))
+        var found: [String] = []
+        for id in ids.sorted() {
+            if sun[id] == nil { found.append("No sun hours for \(id)") }
+            if sunByTimeOfDay[id] == nil { found.append("No time-of-day split for \(id)") }
+            if planting.bed(id) == nil { found.append("No planting for \(id)") }
+        }
+        for plant in plants where !ids.contains(plant.bed) {
+            found.append("\(plant.id) is in unknown bed \(plant.bed)")
+        }
+        return found
+    }
 }

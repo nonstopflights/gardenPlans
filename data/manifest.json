@@ -1,6 +1,6 @@
 {
   "$schema": "schema/manifest.schema.json",
-  "contractVersion": "1.0.0",
+  "contractVersion": "1.1.0",
   "files": [
     {
       "id": "site",
@@ -57,6 +57,22 @@
       "bytes": 94916,
       "sha256": "1feb84f6b70295c3aa38694b57551edfd222ef10a2db448fed0c19f108c2c695",
       "description": "Heights of trees and buildings that shade the garden."
+    },
+    {
+      "id": "planting",
+      "path": "planting.json",
+      "schema": "schema/planting.schema.json",
+      "bytes": 2637,
+      "sha256": "56fe6d531db3bd442c7f9e86738ef18ba9e3e1c35ac76ae1564c893aa5841c6c",
+      "description": "What grows in each bed in spring, summer and fall, and its height class."
+    },
+    {
+      "id": "plants",
+      "path": "plants.json",
+      "schema": "schema/plants.schema.json",
+      "bytes": 2775,
+      "sha256": "cb4c91f9e53d6b706d119fa4b16fdc488b1c617b0606d700b09b8a276841d74a",
+      "description": "Placed plants: variety, family, seed tray, height class, seed status and bed."
     }
   ]
 }

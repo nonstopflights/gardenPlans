@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "plants.schema.json",
+  "title": "Plants",
+  "description": "Plants placed in a bed, from the Garden Planner library. Unknown values are null.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "name", "variety", "family", "tray", "height", "seedsReady", "bed", "season"],
+    "properties": {
+      "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+      "name": { "type": "string", "description": "Crop, e.g. Tomato." },
+      "variety": { "type": "string", "description": "Variety, e.g. Cherokee Purple." },
+      "family": { "type": "string", "description": "Garden Planner family, lower case." },
+      "tray": { "type": ["integer", "null"], "minimum": 1, "description": "Seed-starting tray number." },
+      "height": { "enum": ["short", "medium", "tall", null], "description": "Height class." },
+      "seedsReady": { "type": "boolean", "description": "Seeds are on hand." },
+      "bed": { "type": "string", "description": "Bed id, matching beds.json." },
+      "season": { "enum": ["spring", "summer", "fall"], "description": "Season it occupies the bed." }
+    }
+  }
+}

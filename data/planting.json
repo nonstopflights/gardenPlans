@@ -1,0 +1,19 @@
+{
+  "year": 2027,
+  "seasons": ["spring", "summer", "fall"],
+  "beds": [
+    {"id": "A1", "height": "tall", "spring": {"crop": "Tomatillos, caged on the NW side; dwarf dill on the SE edge"}, "summer": {"crop": "Tomatillos, caged on the NW side"}, "fall": {"crop": "Tomatillos until frost"}},
+    {"id": "R", "height": "short", "spring": {"crop": "Chives, English thyme, Italian oregano, sage"}, "summer": {"crop": "Perennial herbs, kept under 18 in"}, "fall": {"crop": "Perennial herbs"}},
+    {"id": "A2", "height": "tall", "spring": {"crop": "Mesclun, Buttercrunch, arugula"}, "summer": {"crop": "Tomatoes: Cherokee Purple, Costoluto Genovese, Buratino"}, "fall": {"crop": "Tomatoes until frost"}},
+    {"id": "A3", "height": "short", "spring": {"crop": "Bulb onions: Red Amposta, Yellow Sweet Spanish"}, "summer": {"crop": "Onions until mid-July"}, "fall": {"crop": "Kale, broccolini, mizuna, arugula, beets"}},
+    {"id": "A4", "height": "short", "spring": {"crop": "Onions Warrior, shallots Zebrune, scallions White Lisbon"}, "summer": {"crop": "Onions until mid-July, then rest"}, "fall": {"crop": "Lettuce, spinach, cilantro"}},
+    {"id": "A5", "height": "medium", "spring": {"crop": "Quick arugula"}, "summer": {"crop": "Summer squash: Emerald Delight, Golden Zucchini"}, "fall": {"resting": true, "note": "Rest under leaf mulch"}},
+    {"id": "A6", "height": "short", "spring": {"resting": true, "note": "Rest, too shady in March"}, "summer": {"crop": "Cantaloupe Hale's Best, vines run SE"}, "fall": {"resting": true}},
+    {"id": "B1", "height": "tall", "spring": {"resting": true}, "summer": {"crop": "Pole limas Dr. Martin on a trellis by the shed"}, "fall": {"crop": "Limas until frost"}},
+    {"id": "B2", "height": "tall", "spring": {"crop": "Spinach Bloomsdale, mizuna, cilantro"}, "summer": {"crop": "Tomatoes: Mushroom Basket, Heirloom Yellow Pear"}, "fall": {"crop": "Tomatoes until frost"}},
+    {"id": "B3", "height": "medium", "spring": {"resting": true}, "summer": {"crop": "Peppers: Shishito, Early Jalapeño, Biquinho, Big Thai"}, "fall": {"crop": "Peppers until frost"}},
+    {"id": "B4", "height": "medium", "spring": {"resting": true}, "summer": {"crop": "Peppers: Ancho Poblano, Pasilla Bajio; cumin on the SE edge"}, "fall": {"crop": "Peppers until frost"}},
+    {"id": "B5", "height": "medium", "spring": {"crop": "Artichokes Green Globe"}, "summer": {"crop": "Artichokes"}, "fall": {"crop": "Artichokes until frost"}},
+    {"id": "B6", "height": "short", "spring": {"crop": "Kale, broccolini, beets"}, "summer": {"crop": "Bush beans: Contender, Bolero, Dragon Tongue"}, "fall": {"resting": true}}
+  ]
+}

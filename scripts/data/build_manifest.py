@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-CONTRACT_VERSION = "1.0.0"
+CONTRACT_VERSION = "1.1.0"
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 
@@ -25,11 +25,26 @@ FILES = [
     ("cropShade", "cropshade.json", "June sun a 6 ft or 8 ft crop in one bed takes from its neighbours."),
     ("terrain", "terrain.json", "Ground grid and shadow casters for the 3D walkthrough."),
     ("heightModel", "dsm.json", "Heights of trees and buildings that shade the garden."),
+    ("planting", "planting.json", "What grows in each bed in spring, summer and fall, and its height class."),
+    ("plants", "plants.json", "Placed plants: variety, family, seed tray, height class, seed status and bed."),
 ]
 
 
 def load_schema(name):
     return json.loads((DATA / "schema" / name).read_text())
+
+
+def is_type(value, kind):
+    if kind == "boolean":
+        return isinstance(value, bool)
+    if kind == "null":
+        return value is None
+    if isinstance(value, bool):
+        return False
+    return isinstance(value, {
+        "object": dict, "array": list, "string": str,
+        "number": (int, float), "integer": int,
+    }[kind])
 
 
 def check(value, schema, root, path, errors):
@@ -52,15 +67,17 @@ def check(value, schema, root, path, errors):
         if all(trials):
             errors.append(f"{path}: matches none of anyOf ({'; '.join(t[0] for t in trials)})")
     t = schema.get("type")
-    kinds = {
-        "object": dict, "array": list, "string": str,
-        "number": (int, float), "integer": int,
-    }
-    if t and not isinstance(value, kinds[t]) or isinstance(value, bool):
-        errors.append(f"{path}: expected {t}")
-        return
+    if t:
+        allowed = t if isinstance(t, list) else [t]
+        if not any(is_type(value, k) for k in allowed):
+            errors.append(f"{path}: expected {t}")
+            return
     if "const" in schema and value != schema["const"]:
         errors.append(f"{path}: expected {schema['const']!r}")
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append(f"{path}: not one of {schema['enum']}")
+    if isinstance(value, bool):
+        return
     if isinstance(value, (int, float)):
         if "minimum" in schema and value < schema["minimum"]:
             errors.append(f"{path}: below {schema['minimum']}")

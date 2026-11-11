@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "planting.schema.json",
+  "title": "Season planting",
+  "description": "What grows in each bed in spring, summer and fall. A season either names a crop or is resting.",
+  "type": "object",
+  "required": ["year", "seasons", "beds"],
+  "properties": {
+    "year": { "type": "integer", "description": "Garden year the plan is for." },
+    "seasons": { "type": "array", "items": { "enum": ["spring", "summer", "fall"] } },
+    "beds": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "height", "spring", "summer", "fall"],
+        "properties": {
+          "id": { "type": "string", "description": "Bed id, matching beds.json." },
+          "height": { "$ref": "#/$defs/height" },
+          "spring": { "$ref": "#/$defs/season" },
+          "summer": { "$ref": "#/$defs/season" },
+          "fall": { "$ref": "#/$defs/season" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "height": { "enum": ["short", "medium", "tall"], "description": "Height class the bed is planned for." },
+    "season": {
+      "type": "object",
+      "anyOf": [
+        { "required": ["crop"] },
+        { "required": ["resting"] }
+      ],
+      "properties": {
+        "crop": { "type": "string", "description": "What grows, as written in the plan." },
+        "resting": { "type": "boolean", "description": "True when the bed rests this season." },
+        "note": { "type": "string", "description": "Why it rests, or how." }
+      }
+    }
+  }
+}
