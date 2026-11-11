@@ -16,7 +16,8 @@
       "height": { "enum": ["short", "medium", "tall", null], "description": "Height class." },
       "seedsReady": { "type": "boolean", "description": "Seeds are on hand." },
       "bed": { "type": "string", "description": "Bed id, matching beds.json." },
-      "season": { "enum": ["spring", "summer", "fall"], "description": "Season it occupies the bed." }
+      "season": { "enum": ["spring", "summer", "fall"], "description": "Season it occupies the bed." },
+      "notes": { "type": "string", "description": "Free-text notes (optional)." }
     }
   }
 }

@@ -2,13 +2,14 @@ import GardenKit
 import SwiftUI
 
 enum Section: String, CaseIterable, Identifiable {
-    case today = "Today", sun = "Sun", plan = "Plan", walk = "Walk", simulate = "Simulate", plants = "Plants"
+    case today = "Today", sun = "Sun", plan = "Plan", season = "Season", walk = "Walk", simulate = "Simulate", plants = "Plants"
     var id: String { rawValue }
     var symbol: String {
         switch self {
         case .today: "sun.horizon"
         case .sun: "sun.max"
         case .plan: "square.grid.3x3"
+        case .season: "calendar"
         case .walk: "figure.walk"
         case .simulate: "slider.horizontal.below.sun.max"
         case .plants: "leaf"
@@ -18,6 +19,7 @@ enum Section: String, CaseIterable, Identifiable {
 
 struct ContentView: View {
     @Environment(GardenModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         @Bindable var model = model
@@ -40,6 +42,10 @@ struct ContentView: View {
                                            description: Text(error))
                 } else if section == .sun {
                     SunOverview()
+                } else if section == .plants {
+                    PlantsView()
+                } else if section == .season {
+                    SeasonView()
                 } else {
                     ContentUnavailableView(section.rawValue, systemImage: section.symbol,
                                            description: Text("Coming in a later phase of docs/garden-app-plan.md."))
@@ -49,8 +55,39 @@ struct ContentView: View {
             .background(Theme.paper)
             .navigationTitle(model.site?.name ?? "Garden")
             .navigationSubtitle(model.site?.place ?? "")
+            .toolbar {
+                ToolbarItem(placement: .status) { SaveStatus() }
+            }
         }
         .tint(Theme.sun)
+        .onAppear { model.windowUndoManager = undoManager }
+        .onChange(of: undoManager) { _, new in model.windowUndoManager = new }
+    }
+}
+
+/// Where edits go and whether they made it: saved, saving, or why not.
+struct SaveStatus: View {
+    @Environment(GardenModel.self) private var model
+
+    var body: some View {
+        let (text, symbol, color): (String, String, Color) = switch model.saveState {
+        case .idle: ("Saves to \(model.repository.name)", "externaldrive", Theme.ink3)
+        case .pending, .saving: ("Saving…", "arrow.triangle.2.circlepath", Theme.ink2)
+        case let .saved(date): ("Saved \(date.formatted(date: .omitted, time: .shortened)) to \(model.repository.name)",
+                                "checkmark.circle", Theme.leaf)
+        case .readOnly: ("Read-only: \(model.repository.name)", "lock", Theme.ink3)
+        case let .failed(why): ("Not saved: \(why)", "exclamationmark.triangle.fill", .red)
+        }
+        Label(text, systemImage: symbol)
+            .labelStyle(.titleAndIcon)
+            .font(.callout)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .frame(maxWidth: 380)
+            .help(text)
+            .contentTransition(.symbolEffect(.replace))
+            .animation(.snappy, value: model.saveState)
     }
 }
 

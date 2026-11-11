@@ -1,6 +1,6 @@
 {
   "$schema": "schema/manifest.schema.json",
-  "contractVersion": "1.1.0",
+  "contractVersion": "1.2.0",
   "files": [
     {
       "id": "site",
@@ -70,8 +70,8 @@
       "id": "plants",
       "path": "plants.json",
       "schema": "schema/plants.schema.json",
-      "bytes": 2775,
-      "sha256": "cb4c91f9e53d6b706d119fa4b16fdc488b1c617b0606d700b09b8a276841d74a",
+      "bytes": 2776,
+      "sha256": "13cdb647261183faa528734e9b83f36d7cf4ffc4d5a58176356b7e93ace4dd7d",
       "description": "Placed plants: variety, family, seed tray, height class, seed status and bed."
     }
   ]

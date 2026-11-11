@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-CONTRACT_VERSION = "1.1.0"
+CONTRACT_VERSION = "1.2.0"
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 

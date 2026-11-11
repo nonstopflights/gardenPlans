@@ -6,6 +6,8 @@ public enum GardenDataError: Error, CustomStringConvertible, Equatable {
     case unsupportedContract(String)
     case checksumMismatch(String)
     case unknownFile(String)
+    case invalid([String])
+    case readOnly(String)
 
     public var description: String {
         switch self {
@@ -13,6 +15,8 @@ public enum GardenDataError: Error, CustomStringConvertible, Equatable {
         case let .unsupportedContract(v): "Data contract \(v) is not supported (this build reads \(Contract.supportedMajor).x)"
         case let .checksumMismatch(path): "Checksum mismatch for \(path)"
         case let .unknownFile(id): "The manifest has no file with id \(id)"
+        case let .invalid(problems): "Not saved: " + problems.joined(separator: "; ")
+        case let .readOnly(name): "\(name) is read-only"
         }
     }
 }
@@ -26,8 +30,10 @@ public protocol GardenDataSource: Sendable {
 /// Reads the copy of /data bundled into GardenKit by scripts/app/sync_data.sh.
 public struct BundledDataSource: GardenDataSource {
     public init() {}
+    /// The bundled data folder.
+    public static var root: URL? { Bundle.module.resourceURL?.appending(path: "data") }
     public func data(at path: String) throws -> Data {
-        guard let root = Bundle.module.resourceURL?.appending(path: "data") else {
+        guard let root = Self.root else {
             throw GardenDataError.missing(path)
         }
         return try DirectoryDataSource(root: root).data(at: path)
@@ -102,8 +108,8 @@ public struct Garden: Sendable {
     public let sun: [String: BedSun]
     public let sunByTimeOfDay: [String: [Int: SunByTimeOfDay]]
     public let cropShade: CropShade
-    public let planting: SeasonPlan
-    public let plants: [Plant]
+    public var planting: SeasonPlan
+    public var plants: [Plant]
     public let contractVersion: String
 
     public init(site: SiteInfo, beds: [Bed], sun: [String: BedSun],
@@ -131,18 +137,13 @@ public struct Garden: Sendable {
     public func plants(in bed: String) -> [Plant] { plants.filter { $0.bed == bed } }
     public func plan(for bed: String) -> SeasonPlan.BedPlan? { planting.bed(bed) }
 
-    /// Data problems a client should surface: beds missing from a file, or plants in unknown beds.
+    /// Data problems a client should surface: beds missing from a file, or invalid edits.
     public var problems: [String] {
-        let ids = Set(beds.map(\.id))
         var found: [String] = []
-        for id in ids.sorted() {
+        for id in beds.map(\.id) {
             if sun[id] == nil { found.append("No sun hours for \(id)") }
             if sunByTimeOfDay[id] == nil { found.append("No time-of-day split for \(id)") }
-            if planting.bed(id) == nil { found.append("No planting for \(id)") }
         }
-        for plant in plants where !ids.contains(plant.bed) {
-            found.append("\(plant.id) is in unknown bed \(plant.bed)")
-        }
-        return found
+        return found + GardenValidator.problems(plants: plants, planting: planting, bedIDs: beds.map(\.id))
     }
 }

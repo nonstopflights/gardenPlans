@@ -94,15 +94,21 @@ programme is only needed for TestFlight, App Store, or iCloud sync.
   5:37 AM – 8:37 PM), leaf curve, and the Swift shadow model reproduces `bed_results.json`
   to within 0.005 h (every bed in June, A4 every month). Removing the oaks adds sun.
 
-### Phase 2b — Editing plants and planting
+### Phase 2b — Editing plants and planting (done, functional UI)
 Requested 2026-11-11: a way to add, change and remove plants and their details, and the
 season plan per bed.
-- Edits stay in the data-contract format so a later iOS or web client reads the same files:
-  GardenKit gets a writer that saves `plants.json` / `planting.json`, validates them against
-  the same rules, and rewrites `manifest.json` (sizes, SHA-256).
-- Mac UI: Plants table with an inspector form (name, variety, family, tray, height, seeds
-  ready, bed, season, notes), add/duplicate/delete with undo, and an editable season grid.
-- Storage location and fields: decided with the user before building.
+- Storage is swappable: the app talks only to the `GardenRepository` protocol (GardenKit).
+  - `FileRepository` saves into the repo's `data/` folder in the contract format; git is the
+    history. Unchanged saves are byte-identical; `manifest.json` sizes and SHA-256 are rewritten.
+  - `BundledRepository` is the read-only fallback when no writable checkout is found.
+  - Later: a `CloudKitRepository` or `SupabaseRepository` implements the same protocol; no
+    screen changes.
+- `GardenValidator` refuses bad edits (slug ids, duplicates, names, trays, unknown beds,
+  empty slots, unplanned beds); the app keeps them in memory and shows the problem.
+- Contract 1.2.0: plants gain optional `notes`.
+- Mac UI: Plants table + inspector form, add/duplicate/delete, editable season grid,
+  autosave (700 ms) with a toolbar status, and undo/redo through the window's undo manager.
+- 26 tests pass. Still plain system styling: Phase 3 restyles these screens to the boards.
 
 ### Phase 3 — Mac shell and the three flat screens
 - `NavigationSplitView`: sidebar (Walkthrough, Plan and sun, Season, Plants, bed list with

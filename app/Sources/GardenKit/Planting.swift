@@ -28,9 +28,17 @@ public enum GardenSeason: String, Codable, Sendable, CaseIterable, Identifiable 
 /// planting.json: what grows in each bed, season by season.
 public struct SeasonPlan: Codable, Sendable, Equatable {
     public struct Slot: Codable, Sendable, Equatable {
-        public let crop: String?
-        public let resting: Bool
-        public let note: String?
+        public var crop: String?
+        public var resting: Bool
+        public var note: String?
+
+        public init(crop: String? = nil, resting: Bool = false, note: String? = nil) {
+            self.crop = crop
+            self.resting = resting
+            self.note = note
+        }
+
+        public static let rest = Slot(resting: true)
 
         enum CodingKeys: String, CodingKey { case crop, resting, note }
 
@@ -54,38 +62,116 @@ public struct SeasonPlan: Codable, Sendable, Equatable {
 
     public struct BedPlan: Codable, Sendable, Equatable, Identifiable {
         public let id: String
-        public let height: HeightClass
-        public let spring: Slot
-        public let summer: Slot
-        public let fall: Slot
+        public var height: HeightClass
+        public var spring: Slot
+        public var summer: Slot
+        public var fall: Slot
+
+        public init(id: String, height: HeightClass, spring: Slot, summer: Slot, fall: Slot) {
+            self.id = id
+            self.height = height
+            self.spring = spring
+            self.summer = summer
+            self.fall = fall
+        }
 
         public subscript(season: GardenSeason) -> Slot {
-            switch season {
-            case .spring: spring
-            case .summer: summer
-            case .fall: fall
+            get {
+                switch season {
+                case .spring: spring
+                case .summer: summer
+                case .fall: fall
+                }
+            }
+            set {
+                switch season {
+                case .spring: spring = newValue
+                case .summer: summer = newValue
+                case .fall: fall = newValue
+                }
             }
         }
     }
 
-    public let year: Int
-    public let seasons: [GardenSeason]
-    public let beds: [BedPlan]
+    public var year: Int
+    public var seasons: [GardenSeason]
+    public var beds: [BedPlan]
+
+    public init(year: Int, seasons: [GardenSeason] = GardenSeason.allCases, beds: [BedPlan]) {
+        self.year = year
+        self.seasons = seasons
+        self.beds = beds
+    }
 
     public func bed(_ id: String) -> BedPlan? { beds.first { $0.id == id } }
+
+    /// Read or replace one bed's plan by id (setting an unknown id does nothing).
+    public subscript(bed id: String) -> BedPlan? {
+        get { bed(id) }
+        set {
+            guard let newValue, let i = beds.firstIndex(where: { $0.id == id }) else { return }
+            beds[i] = newValue
+        }
+    }
 }
 
 /// plants.json: a placed plant.
-public struct Plant: Codable, Sendable, Equatable, Identifiable {
+public struct Plant: Codable, Sendable, Equatable, Hashable, Identifiable {
+    /// Stable id; set when the plant is created and kept when it is renamed.
     public let id: String
-    public let name: String
-    public let variety: String
-    public let family: String
-    public let tray: Int?
-    public let height: HeightClass?
-    public let seedsReady: Bool
-    public let bed: String
-    public let season: GardenSeason
+    public var name: String
+    public var variety: String
+    public var family: String
+    public var tray: Int?
+    public var height: HeightClass?
+    public var seedsReady: Bool
+    public var bed: String
+    public var season: GardenSeason
+    public var notes: String?
+
+    public init(id: String, name: String, variety: String = "", family: String = "", tray: Int? = nil,
+                height: HeightClass? = nil, seedsReady: Bool = false, bed: String,
+                season: GardenSeason, notes: String? = nil) {
+        self.id = id
+        self.name = name
+        self.variety = variety
+        self.family = family
+        self.tray = tray
+        self.height = height
+        self.seedsReady = seedsReady
+        self.bed = bed
+        self.season = season
+        self.notes = notes
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, variety, family, tray, height, seedsReady, bed, season, notes
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(variety, forKey: .variety)
+        try c.encode(family, forKey: .family)
+        try c.encode(tray, forKey: .tray) // null when unknown: the schema requires the key
+        try c.encode(height, forKey: .height)
+        try c.encode(seedsReady, forKey: .seedsReady)
+        try c.encode(bed, forKey: .bed)
+        try c.encode(season, forKey: .season)
+        if let notes, !notes.isEmpty { try c.encode(notes, forKey: .notes) }
+    }
+
+    /// A lower-case slug id from name and variety that is not in `taken`.
+    public static func makeID(name: String, variety: String, taken: Set<String>) -> String {
+        let words = "\(name) \(variety)".lowercased()
+            .folding(options: .diacriticInsensitive, locale: nil)
+            .split { !$0.isLetter && !$0.isNumber }
+        let base = words.isEmpty ? "plant" : words.joined(separator: "-")
+        var id = base, n = 2
+        while taken.contains(id) { id = "\(base)-\(n)"; n += 1 }
+        return id
+    }
 }
 
 /// direction.json: when in the day a bed gets its sun, for one month.
