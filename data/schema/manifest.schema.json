@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "manifest.schema.json",
+  "title": "Garden data manifest",
+  "description": "Entry point for any client (Mac, iPhone, web). Read this first, check contractVersion, then load files by id.",
+  "type": "object",
+  "required": ["contractVersion", "files"],
+  "properties": {
+    "contractVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Semantic version of the data contract. A client may read any version with the same major number."
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "path", "schema", "bytes", "sha256", "description"],
+        "properties": {
+          "id": { "type": "string" },
+          "path": { "type": "string", "description": "Relative to the manifest." },
+          "schema": { "type": "string", "description": "Relative to the manifest." },
+          "bytes": { "type": "integer" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "description": { "type": "string" }
+        }
+      }
+    }
+  }
+}

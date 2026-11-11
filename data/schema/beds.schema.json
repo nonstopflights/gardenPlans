@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "beds.schema.json",
+  "title": "Beds",
+  "description": "Bed centres and sizes in the bed-aligned frame (see site.json bedFrame), in meters. A rectangular bed has L and W; a round bed has d.",
+  "type": "array",
+  "items": { "$ref": "#/$defs/bed" },
+  "$defs": {
+    "bed": {
+      "type": "object",
+      "required": ["id", "u", "v"],
+      "anyOf": [
+        { "required": ["L", "W"] },
+        { "required": ["d"] }
+      ],
+      "properties": {
+        "id": { "type": "string", "description": "Bed id, e.g. A4 or R (the round bed)." },
+        "u": { "type": "number", "description": "Centre along u (south-east)." },
+        "v": { "type": "number", "description": "Centre along v (north-east)." },
+        "L": { "type": "number", "exclusiveMinimum": 0, "description": "Length along v." },
+        "W": { "type": "number", "exclusiveMinimum": 0, "description": "Width along u." },
+        "d": { "type": "number", "exclusiveMinimum": 0, "description": "Diameter of a round bed." },
+        "g": { "type": "number", "description": "Ground height at the bed, meters (terrain.json only)." }
+      }
+    }
+  }
+}

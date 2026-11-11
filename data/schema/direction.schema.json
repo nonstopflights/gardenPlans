@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "direction.schema.json",
+  "title": "Sun by time of day",
+  "description": "For each bed (key) and calendar month (key \"3\"-\"10\"), when in the day the sun arrives.",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "propertyNames": { "pattern": "^(1[0-2]|[1-9])$" },
+    "additionalProperties": {
+      "type": "object",
+      "required": ["tot", "bins", "az", "alt"],
+      "properties": {
+        "tot": { "type": "number", "description": "Sun hours per day." },
+        "bins": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "description": "Sun hours before 10:00, 10-12, 12-14, 14-16, after 16:00 (local clock time).",
+          "items": { "type": "number", "minimum": 0 }
+        },
+        "az": { "type": "number", "description": "Sun-weighted mean azimuth of the light, degrees from north." },
+        "alt": { "type": "number", "description": "Sun-weighted mean altitude, degrees." }
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dsm.schema.json",
+  "title": "Height model",
+  "description": "Heights of everything that casts shade around the garden on a 0.5 m grid in true east/north meters (same origin as the bed frame), row-major from the north edge: cell (i, j) centre is east = E0 + (j + 0.5) * res, north = N1 - (i + 0.5) * res. Each cell stores a group and a normalised height; height = norm / 255 * groups[group].top.",
+  "type": "object",
+  "required": ["E0", "N1", "res", "W", "H", "groups", "norm", "grp", "lat", "lon"],
+  "properties": {
+    "E0": { "type": "number" },
+    "N1": { "type": "number" },
+    "res": { "type": "number" },
+    "W": { "type": "integer" },
+    "H": { "type": "integer" },
+    "lat": { "type": "number" },
+    "lon": { "type": "number" },
+    "norm": { "type": "string", "contentEncoding": "base64", "description": "W*H uint8 values, 0-255 mapped to 0-1." },
+    "grp": { "type": "string", "contentEncoding": "base64", "description": "W*H uint8 group ids, 0 = open ground." },
+    "groups": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[0-9]+$" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["name", "kind", "top", "base"],
+        "properties": {
+          "name": { "type": "string" },
+          "kind": { "type": "string", "description": "deciduous, conifer, solid, ..." },
+          "top": { "type": "number", "description": "Height in meters." },
+          "base": { "type": "number", "description": "Height of the canopy's underside in meters." }
+        }
+      }
+    }
+  }
+}

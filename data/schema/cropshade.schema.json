@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cropshade.schema.json",
+  "title": "Crop shading",
+  "description": "Keyed by crop height in feet (\"6\", \"8\"), then by the bed the tall crop stands in, then by each neighbouring bed: June sun hours per day that neighbour loses.",
+  "type": "object",
+  "propertyNames": { "pattern": "^[0-9]+$" },
+  "additionalProperties": {
+    "type": "object",
+    "additionalProperties": {
+      "type": "object",
+      "additionalProperties": { "type": "number", "minimum": 0 }
+    }
+  }
+}

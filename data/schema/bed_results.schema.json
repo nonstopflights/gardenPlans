@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bed_results.schema.json",
+  "title": "Sun hours by bed",
+  "description": "Hours of direct sun per day for each bed, keyed by bed id.",
+  "type": "object",
+  "additionalProperties": {
+    "type": "object",
+    "required": ["winter", "spring", "summer", "fall", "monthly"],
+    "properties": {
+      "winter": { "$ref": "#/$defs/season" },
+      "spring": { "$ref": "#/$defs/season" },
+      "summer": { "$ref": "#/$defs/season" },
+      "fall": { "$ref": "#/$defs/season" },
+      "monthly": {
+        "type": "array",
+        "description": "Mean sun hours per day for each month in site.json months.",
+        "items": { "type": "number", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "season": {
+      "type": "object",
+      "required": ["mean", "min", "max", "day"],
+      "properties": {
+        "mean": { "type": "number", "description": "Mean sun hours per day across the bed." },
+        "min": { "type": "number", "description": "Sun hours at the shadiest point of the bed." },
+        "max": { "type": "number", "description": "Sun hours at the sunniest point of the bed." },
+        "day": { "type": "number", "description": "Daylight hours." }
+      }
+    }
+  }
+}

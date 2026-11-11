@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "terrain.schema.json",
+  "title": "Walkthrough terrain",
+  "description": "Ground grid and shadow casters for the 3D walkthrough. The grid is in true east/north meters with the same origin as the bed frame. Cells are row-major from the north edge: cell (row i, column j) has its centre at east = E0 + (j + 0.5) * res, north = N1 - (i + 0.5) * res.",
+  "type": "object",
+  "required": ["W", "H", "res", "E0", "N1", "y", "c", "casters", "beds"],
+  "properties": {
+    "W": { "type": "integer", "description": "Grid columns." },
+    "H": { "type": "integer", "description": "Grid rows." },
+    "res": { "type": "number", "description": "Cell size in meters." },
+    "E0": { "type": "number", "description": "East edge of the first column (west side of the grid)." },
+    "N1": { "type": "number", "description": "North edge of the first row (north side of the grid)." },
+    "y": { "type": "string", "contentEncoding": "base64", "description": "Ground height per cell: W*H little-endian int16 values in centimeters." },
+    "c": { "type": "string", "contentEncoding": "base64", "description": "Surface class per cell: W*H uint8 values, an index into the ground colour palette in site/walk.template.html." },
+    "casters": {
+      "type": "array",
+      "description": "Extra shadow casters for structures the scan caught only partly: [east, north, ground height, height], meters. Each is one res x res column.",
+      "items": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 }
+    },
+    "beds": {
+      "type": "array",
+      "description": "Beds in the bed-aligned frame (as beds.json) plus ground height g.",
+      "items": {
+        "allOf": [
+          { "$ref": "beds.schema.json#/$defs/bed" },
+          { "required": ["g"] }
+        ]
+      }
+    },
+    "t11g": { "type": "number", "description": "Ground height under the tree beside the shed (group 11 in dsm.json), meters." }
+  }
+}

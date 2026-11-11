@@ -1,0 +1,152 @@
+# Garden app build plan (macOS first, iPhone second)
+
+A native SwiftUI app that shows the garden's sun chart, plan, plant placement and a 3D
+walkthrough with a live day simulation. Local only: no account, no server, no network.
+
+## What to build from
+
+- **Design (source of truth for look and content):** https://claude.ai/artifact/AF4Dmm8imF4rJP7xe4yhh7
+  - Mac windows: `MacWalk`, `MacPlan`, `MacSeason`, `MacPlants` (1440 × 900).
+  - iPhone screens: `Main`, `Sun`, `Bed`, `Plants`, `Walk` (390 × 844). Phase 6.
+- **Data already in this repo**
+  - `data/beds.json` — 13 beds: `id, u, v, L, W` in the bed-aligned frame (u → SE, v → NE, metres).
+  - `data/bed_results.json` — per bed: `monthly` (8 values, Mar–Oct, sun hours/day) and seasonal summaries.
+  - `data/direction.json` — per bed, per month 3–10: sun hours split by time of day.
+  - `data/cropshade.json` — hours a 6 ft / 8 ft crop in one bed takes from its neighbours.
+  - `data/dsm.json` — 0.5 m height model (trees, house, shed) plus latitude/longitude.
+  - `data/terrain.json` — walkthrough terrain, 99 shadow casters, bed footprints.
+  - `site/sun.js` — NOAA solar position, US Eastern DST, ray-marched shadows (checked against pvlib).
+  - `scan/scene.json` + `scan/baseColor_*.webp` — the Polycam scan (glTF).
+  - `docs/garden-planner-plant-list.txt` — the plant library.
+  - `unity/Assets/Garden/` — the stylized scene builder; reference for shapes, colours, materials.
+- **Not yet in the repo as data:** the per-bed spring/summer/fall planting, plant → bed
+  assignments, tray numbers and height classes. They exist only inside the design boards
+  and the HTML templates. Phase 1 extracts them.
+
+## Decisions (change these before starting if you disagree)
+
+1. **Mac first, newest SDKs.** The Mac app targets the current macOS (27) and may use any
+   modern framework: RealityKit for 3D, Swift Charts (including 3D charts), SwiftUI Metal
+   shaders and `TimelineView` / `PhaseAnimator` / `KeyframeAnimator` for animation, MapKit
+   for site context. Back-deploying is not a goal. `GardenKit` stays UI-free so the
+   later iPhone app and a web client can reuse the data contract; they are not built yet.
+2. **RealityKit for 3D** (`RealityView`), not SceneKit: it is Apple's current path, gives real
+   directional-light shadows on both platforms, and leaves room for an AR "stand in the
+   garden" mode on iPhone later. Fallback if stylized shading fights us: SceneKit.
+3. **Stylized scene, not the raw scan**, matching the design and the Unity rebuild. The scan
+   can be an optional toggle later (convert glTF → USDZ offline).
+4. **Sun engine ported to Swift** from `site/sun.js`, with tests that compare against values
+   produced by the JS version. Precomputed hours in `data/` stay the source for the charts;
+   the Swift engine drives the live light direction and shadow simulation.
+5. **Data bundled as JSON resources**, read-only in v1. Editing plants comes later (SwiftData).
+6. **Design tokens:** background `#F2F2F7`, cards white radius 24, ink `#1C1C1E`, accent
+   `#1F7A4D`, gold `#F2A900`; SF system font, rounded numerals. Sun ramp: ≥ 8.5 h `#F59A0B`,
+   ≥ 6.5 `#F2C54A`, ≥ 4.5 `#DCCB8E`, ≥ 2.5 `#64718C`, below `#3A4663`.
+
+## Prerequisite
+
+Xcode is **not installed** on this Mac (only the command line tools; Unity is). Install Xcode
+from the App Store, then run `sudo xcode-select -s /Applications/Xcode.app`. A free Apple ID
+is enough to run on the Mac and on a personal iPhone (7-day signing). The paid developer
+programme is only needed for TestFlight, App Store, or iCloud sync.
+
+## Phases
+
+### Phase 0 — Project skeleton (done, without Xcode)
+- `data/` is a platform-neutral contract: `manifest.json` (contract version, files, sizes,
+  SHA-256) plus JSON Schemas in `data/schema/`. `scripts/data/build_manifest.py` validates and
+  rebuilds the manifest. A future iOS app uses GardenKit; a future web app reads `data/`
+  directly. Neither is built yet.
+- `app/Package.swift`: `GardenKit` (Foundation only), `GardenMac` (SwiftUI executable, runs
+  with `swift run`), `GardenKitTests` (Swift Testing, 6 tests).
+- `scripts/app/sync_data.sh` copies the contract into the package resources.
+- Built and tested with Xcode 27.2 (the Command Line Tools alone lack the SwiftUI macro
+  plugin, so `@State` and `#Preview` need Xcode). Selection (section, month) lives in the
+  `@Observable` model so every screen shares it.
+- Still to do: an Xcode app target around the package for signing and an icon, and an iOS
+  simulator runtime (Xcode > Settings > Components) before the iPhone phase.
+
+### Phase 1 — Data layer
+- Codable models: `Bed`, `SunResult`, `DirectionSplit`, `CropShade`, `Plant`, `SeasonPlan`.
+- New `data/planting.json` (per-bed spring/summer/fall text, height class, resting flag) and
+  `data/plants.json` (name, family, tray, height, seed status, bed), extracted from the
+  design boards and `docs/garden-planner-plant-list.txt`. Ask the user to confirm the
+  extracted lists once, since they were hand-entered in the design.
+- `GardenStore` (`@Observable`): loads everything, exposes selected bed, month, season.
+- Done when: unit tests load every file and check 13 beds, 8 months, and known values
+  (A4 June = 9.3 h, frost dates Apr 28 / Oct 11).
+
+### Phase 2 — Sun engine
+- Port solar position, DST and sunrise/sunset from `site/sun.js` to `SunEngine.swift`.
+- Generate a fixture with Node (`scripts/sun/check_solar.js` extended to dump JSON) and
+  assert the Swift port matches within 0.01°.
+- Done when: tests pass for the solstices, equinoxes and three arbitrary times.
+
+### Phase 3 — Mac shell and the three flat screens
+- `NavigationSplitView`: sidebar (Walkthrough, Plan and sun, Season, Plants, bed list with
+  hours for the chosen month), content, inspector.
+- **Plan and sun:** plan drawn with `Canvas` from `beds.json`, month segmented control,
+  heat grid (8 × 13) with Swift Charts or a `Grid`, inspector with monthly bars.
+- **Season:** 13-row table × three seasons, small plan coloured by height class, counts.
+- **Plants:** `Table` of plants, bed highlight map, bed placement card with the
+  time-of-day bars and the 6 ft shade note from `cropshade.json`.
+- Selection is shared: picking a bed anywhere selects it everywhere.
+- Done when: each screen matches its board side by side at 1440 × 900, VoiceOver reads bed
+  cells as "Bed A4, June, 9.3 hours", and keyboard arrows move the selection.
+
+### Phase 4 — 3D walkthrough with day simulation (the presentation piece)
+- `RealityView` scene built in code from `terrain.json` + `beds.json`: ground, 13 beds with
+  cedar frames and soil, tomato cages on tall beds, trees/house/shed from the caster list
+  (shapes and palette borrowed from `unity/Assets/Garden/Editor/GardenStyle.cs`).
+- Directional light driven by `SunEngine` for a chosen date and time; real cast shadows.
+- Timeline: play/pause, scrubber, presets (Sunrise, 9 AM, Noon, 3 PM, 6 PM, Sunset), sky
+  gradient that follows the sun, date picker (default June 21).
+- Overlays: sun-hours colouring on bed tops, bed labels, shadows on/off.
+- Camera: orbit and zoom, plus saved shots (overview, row A, row B, from the house).
+- Click a bed → inspector, same as the other screens.
+- Done when: a full day plays at 60 fps on this Mac, and the shadow on A4 at 2 pm on
+  June 21 agrees with `direction.json` (the oaks take over after about 2 pm).
+
+### Phase 5 — Presentation extras ("wow")
+In priority order; stop wherever time runs out.
+1. **Present mode:** full screen, chrome hidden, large clock, arrow keys step the presets.
+2. **Guided tour:** a scripted camera fly-through with captions (overview → sunniest bed →
+   shadiest bed → why tall crops sit on the north-west side), one key to advance.
+3. **Season time-lapse:** March → October, beds recolour by sun hours while crops swap in.
+4. **Crop-shade what-if:** drop a 6 ft crop into any bed and watch neighbours lose hours,
+   using `cropshade.json`.
+5. **Year-long shadow sweep:** same time of day, date scrubbed across the year.
+6. **Export:** render the day simulation to a movie file for slides as a backup.
+
+### Phase 6 — iPhone
+- Same `GardenKit`; `TabView` with Plan, Sun, Plants, Walk per the five iPhone boards.
+- Reuse the RealityKit scene; touch orbit; timeline in a bottom sheet.
+- Optional: AR mode placing the model on a table.
+
+### Phase 7 — Finish
+- App icon, Dark Mode pass, Dynamic Type on iPhone, Reduce Motion (no auto-play).
+- README section on building the app; `scripts/app/sync_data.sh` documented.
+
+## Order and size
+
+| Phase | Depends on | Rough size |
+| --- | --- | --- |
+| 0 Skeleton | Xcode installed | small |
+| 1 Data | 0 | small |
+| 2 Sun engine | 0 | small |
+| 3 Flat screens | 1 | medium |
+| 4 Walkthrough | 1, 2 | large |
+| 5 Extras | 4 | medium, pick and choose |
+| 6 iPhone | 3, 4 | medium |
+| 7 Finish | all | small |
+
+Phases 1 and 2 are independent. If the presentation date is close, go 0 → 1 → 2 → 4 →
+Present mode → guided tour, and do Phase 3 afterwards.
+
+## Open questions for the user
+
+1. When is the presentation, and will it run from this Mac? (Decides how much of Phase 5 fits.)
+2. Stylized scene only, or also a toggle to the real scan?
+3. Are the plant and season lists in the design correct as shown, or should they be
+   re-read from the Garden Planner export?
+4. Is editing plants in the app needed for v1, or is read-only fine?

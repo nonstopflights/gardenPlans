@@ -36,6 +36,18 @@ node scripts/sun/cropshade.js          # how much a 6 ft crop in each bed shades
 
 The scripts were written in a scratch workspace, so some input and output paths (for example `../ground.npy`, `../frame.npy`, `dsm.json`) point at that layout. Adjust them to `data/` when you rerun them.
 
+## Data contract and Mac app
+
+`data/` is the shared source for every client. `data/manifest.json` lists each file with its schema (`data/schema/`), size and SHA-256 under a `contractVersion`. Clients accept the same major version. The Mac app reads it through the `GardenKit` Swift package. A future iOS app can reuse GardenKit, and a web app can fetch `data/manifest.json` directly.
+
+```bash
+scripts/app/sync_data.sh               # validate data/, rebuild the manifest, copy into the package
+cd app && swift test                   # GardenKit contract tests
+cd app && swift run GardenMac          # the Mac app (needs Xcode selected: sudo xcode-select -s /Applications/Xcode.app)
+```
+
+Run `sync_data.sh` after any change under `data/`. The copy in `app/Sources/GardenKit/Resources/data` is generated and not committed. The build plan is in [docs/garden-app-plan.md](docs/garden-app-plan.md).
+
 ## Key findings
 
 - Light comes mostly in the morning from the SE and runs down the rows. After about 2 pm the oaks and the back-fence trees cut most of it.
