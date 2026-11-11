@@ -8,6 +8,8 @@ public enum GardenDataError: Error, CustomStringConvertible, Equatable {
     case unknownFile(String)
     case invalid([String])
     case readOnly(String)
+    /// A server refused or failed a request: status code (0 = no response) and message.
+    case server(Int, String)
 
     public var description: String {
         switch self {
@@ -17,6 +19,8 @@ public enum GardenDataError: Error, CustomStringConvertible, Equatable {
         case let .unknownFile(id): "The manifest has no file with id \(id)"
         case let .invalid(problems): "Not saved: " + problems.joined(separator: "; ")
         case let .readOnly(name): "\(name) is read-only"
+        case let .server(0, message): "Server unreachable: \(message)"
+        case let .server(code, message): "Server error \(code): \(message)"
         }
     }
 }

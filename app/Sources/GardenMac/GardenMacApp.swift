@@ -76,11 +76,19 @@ final class GardenModel {
         } catch {
             self.error = String(describing: error)
         }
+        // A server repository can't load synchronously: show the bundled copy, then swap in
+        // the server's plants and plan.
+        if !(self.repository is FileRepository || self.repository is BundledRepository) {
+            Task { await reload() }
+        }
     }
 
-    /// The repo's /data folder when running from a checkout (edits land in git),
-    /// otherwise the read-only bundled copy.
+    /// The PostgREST server when a token is set up (GARDEN_API_TOKEN or the "garden-api"
+    /// Keychain item; GARDEN_STORE=files forces the folder), else the repo's /data folder
+    /// when running from a checkout (edits land in git), else the read-only bundled copy.
     static func defaultRepository() -> any GardenRepository {
+        if ProcessInfo.processInfo.environment["GARDEN_STORE"] != "files",
+           let server = PostgRESTRepository.configured() { return server }
         // #filePath is app/Sources/GardenMac/GardenMacApp.swift; the repo root is four levels up.
         let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().appending(path: "data")

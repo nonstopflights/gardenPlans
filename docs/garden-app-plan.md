@@ -101,8 +101,11 @@ season plan per bed.
   - `FileRepository` saves into the repo's `data/` folder in the contract format; git is the
     history. Unchanged saves are byte-identical; `manifest.json` sizes and SHA-256 are rewritten.
   - `BundledRepository` is the read-only fallback when no writable checkout is found.
-  - Later: a `CloudKitRepository` or `SupabaseRepository` implements the same protocol; no
-    screen changes.
+  - `PostgRESTRepository` (default when a token is set up) stores plants and the season plan
+    in the `garden` database on the home server, served at api.elchert.net. Schema and
+    functions: `db/001_garden.sql`; every save is one transaction and the replaced version
+    goes to `garden_history`. Seed or overwrite from `data/` with `scripts/db/push_data.py`.
+    `GARDEN_STORE=files` switches back to the folder. Beds, sun and terrain stay bundled.
 - `GardenValidator` refuses bad edits (slug ids, duplicates, names, trays, unknown beds,
   empty slots, unplanned beds); the app keeps them in memory and shows the problem.
 - Contract 1.2.0: plants gain optional `notes`.
