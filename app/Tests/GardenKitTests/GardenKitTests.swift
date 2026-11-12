@@ -40,6 +40,38 @@ import Testing
         }
     }
 
+    @Test func terrainDecodes() throws {
+        let t = try store.terrain()
+        #expect(t.columns == 220 && t.rows == 160)
+        #expect(t.heightsCm.count == 220 * 160 && t.classes.count == 220 * 160)
+        #expect(t.casters.count == 99)
+        #expect(t.beds.count == 13)
+        // Lawn sits near 0 m; the oaks reach well above 12 m.
+        #expect(t.heightsCm.max()! > 1800)
+        #expect(abs(t.east(column: 0) - (-69.75)) < 1e-9 && abs(t.north(row: 0) - 34.75) < 1e-9)
+        let a4 = try #require(t.beds.first { $0.id == "A4" })
+        #expect(a4.L != nil && a4.g < 0)
+    }
+
+    /// The walkthrough's shadows come from this grid; on June 21 the oaks reach A4 after about
+    /// 2 pm. The 2–4 pm sun on A4 from a terrain ray-march should match direction.json.
+    @Test func a4AfternoonShadeMatchesDirection() throws {
+        let t = try store.terrain(), site = try store.site()
+        let a4 = try #require(t.beds.first { $0.id == "A4" })
+        let th = site.bedFrame.uBearingDegrees * .pi / 180
+        let e = a4.u * sin(th) + a4.v * sin(th - .pi / 2), n = a4.u * cos(th) + a4.v * cos(th - .pi / 2)
+        func lit(_ h: Double) -> Bool {
+            let p = SunEngine.position(at: SunEngine.date(year: 2026, month: 6, day: 21, localHours: h),
+                                       latitude: site.latitude, longitude: site.longitude)
+            return t.isSunlit(east: e, north: n, height: a4.g + 0.3, altitude: p.altitude, azimuth: p.azimuth)
+        }
+        #expect(lit(14))
+        #expect(!lit(16.5))
+        let minutes = stride(from: 14.0, to: 16.0, by: 1.0 / 60).filter(lit).count
+        let expected = try #require(store.sunByTimeOfDay()["A4"]?[6]?.bins[3])
+        #expect(abs(Double(minutes) / 60 - expected) < 0.5, "ray-march \(Double(minutes) / 60) h vs \(expected) h")
+    }
+
     @Test func tamperedFileIsRejected() throws {
         struct Tampered: GardenDataSource {
             func data(at path: String) throws -> Data {

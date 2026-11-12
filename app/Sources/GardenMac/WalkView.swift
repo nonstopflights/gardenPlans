@@ -1,0 +1,538 @@
+import AppKit
+import GardenKit
+import RealityKit
+import SwiftUI
+
+// MARK: - State
+
+/// Everything the walkthrough shows that changes over time: the day, the clock, the camera and the layers.
+@Observable @MainActor
+final class WalkState {
+    var date: Date = WalkState.midsummer
+    var hours: Double = 14
+    var playing = false
+    var shadows = true
+    var sunLayer = true
+    var labels = true
+    var present = false
+    var orbit: Orbit
+    var goal: Orbit?
+    var shot: Shot? = .overview
+    var fps: Double = 0
+
+    @ObservationIgnored var dragStart: Orbit?
+    @ObservationIgnored var hovering = false
+    @ObservationIgnored private var frameTimes: [Double] = []
+
+    /// Seconds a full day takes when playing.
+    static let dayDuration = 20.0
+
+    static var midsummer: Date {
+        let year = Calendar.current.component(.year, from: .now)
+        return Calendar.current.date(from: DateComponents(year: year, month: 6, day: 21)) ?? .now
+    }
+
+    init(frame: WalkFrame) {
+        orbit = Shot.overview.orbit(frame)
+    }
+
+    var ymd: (Int, Int, Int) {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return (c.year ?? 2026, c.month ?? 6, c.day ?? 21)
+    }
+
+    func day(_ site: SiteInfo) -> SunEngine.Day {
+        let (y, m, d) = ymd
+        return SunEngine.day(year: y, month: m, day: d, latitude: site.latitude, longitude: site.longitude)
+    }
+
+    func sun(_ site: SiteInfo) -> SunEngine.Position {
+        let (y, m, d) = ymd
+        return SunEngine.position(at: SunEngine.date(year: y, month: m, day: d, localHours: hours),
+                                  latitude: site.latitude, longitude: site.longitude)
+    }
+
+    /// One frame: play the clock, ease the camera, count frames.
+    func tick(_ dt: Double, day: SunEngine.Day) {
+        if playing {
+            hours += dt * day.length / Self.dayDuration
+            if hours > day.sunset - 0.02 { hours = day.sunrise + 0.02 }
+        }
+        if let goal {
+            let next = orbit.moved(toward: goal, by: Float(1 - exp(-dt * 4.5)))
+            if next.isClose(to: goal) { orbit = goal; self.goal = nil } else { orbit = next }
+        }
+        frameTimes.append(dt)
+        if frameTimes.count >= 30 {
+            fps = Double(frameTimes.count) / max(frameTimes.reduce(0, +), 1e-6)
+            frameTimes.removeAll(keepingCapacity: true)
+        }
+    }
+
+    func go(_ shot: Shot, frame: WalkFrame) {
+        self.shot = shot
+        goal = shot.orbit(frame)
+    }
+}
+
+// MARK: - View
+
+/// Phase 4: the garden in 3D under the real sun for any day and time.
+struct WalkView: View {
+    @Environment(GardenModel.self) private var model
+    @State private var scene: WalkScene?
+    @State private var state: WalkState?
+    @State private var loadError: String?
+    @State private var scrollMonitor: Any?
+
+    var body: some View {
+        Group {
+            if let scene, let state, let site = model.site {
+                WalkStage(scene: scene, state: state, site: site)
+            } else if let loadError {
+                ContentUnavailableView("Could not build the garden", systemImage: "cube.transparent",
+                                       description: Text(loadError))
+            } else {
+                ProgressView("Building the garden…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task { await build() }
+    }
+
+    private func build() async {
+        guard scene == nil, let site = model.site else { return }
+        do {
+            let terrain = try GardenStore().terrain()
+            let s = WalkScene(terrain: terrain, uBearing: site.bedFrame.uBearingDegrees)
+            state = WalkState(frame: s.frame)
+            scene = s
+        } catch {
+            loadError = "\(error)"
+        }
+    }
+}
+
+/// The 3D view with its overlays.
+private struct WalkStage: View {
+    @Environment(GardenModel.self) private var model
+    let scene: WalkScene
+    @Bindable var state: WalkState
+    let site: SiteInfo
+    @State private var scrollMonitor: Any?
+    @State private var keyMonitor: Any?
+
+    private var sun: SunEngine.Position { state.sun(site) }
+    private var day: SunEngine.Day { state.day(site) }
+    /// Month for the sun-hours layer: the picked date's month, held to March–October.
+    private var layerMonth: Int { min(max(state.ymd.1, 3), 10) }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Sky(altitude: sun.altitude).ignoresSafeArea()
+                realityView
+                    .gesture(orbitDrag)
+                    .simultaneousGesture(tapBed)
+                    .simultaneousGesture(MagnifyGesture().onChanged { v in
+                        zoom(by: Float(1 / max(v.magnification, 0.2)), relative: true)
+                    }.onEnded { _ in state.dragStart = nil })
+                    .onContinuousHover { phase in
+                        if case .active = phase { state.hovering = true } else { state.hovering = false }
+                    }
+                if state.labels { labels(size: geo.size).allowsHitTesting(false) }
+                if state.present {
+                    presentCaption
+                } else {
+                    chrome
+                }
+            }
+        }
+        .onAppear { installMonitors() }
+        .onDisappear { removeMonitors() }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("3D walkthrough of the garden")
+    }
+
+    // MARK: RealityKit
+
+    private var realityView: some View {
+        RealityView { content in
+            content.camera = .virtual
+            content.add(scene.root)
+            scene.subscription = content.subscribe(to: SceneEvents.Update.self) { event in
+                let dt = event.deltaTime
+                MainActor.assumeIsolated { frame(dt) }
+            }
+            frame(0)
+        }
+        .realityViewCameraControls(.none)
+        .accessibilityHidden(true)
+    }
+
+    /// Push the current state into the scene. Cheap when nothing changed.
+    private func frame(_ dt: Double) {
+        state.tick(dt, day: day)
+        scene.applySun(sun)
+        scene.applyCamera(state.orbit)
+        scene.applyShadows(state.shadows)
+        scene.applySelection(model.selectedBed)
+        if let plans = model.planting?.beds { scene.showPlants(plans, season: model.season) }
+        let month = layerMonth, layer = state.sunLayer, garden = model.garden
+        scene.applySoil { id in
+            guard layer, let h = garden?.hours(id, month: month) else { return 0x5A4230 }
+            return Theme.sunHex(h)
+        }
+    }
+
+    // MARK: Gestures
+
+    private var orbitDrag: some Gesture {
+        DragGesture(minimumDistance: 3)
+            .onChanged { v in
+                let start = state.dragStart ?? state.orbit
+                state.dragStart = start
+                state.goal = nil
+                state.shot = nil
+                var o = start
+                o.yaw -= Float(v.translation.width) * 0.006
+                o.pitch = min(max(start.pitch + Float(v.translation.height) * 0.004, 0.04), 1.45)
+                state.orbit = o
+            }
+            .onEnded { _ in state.dragStart = nil }
+    }
+
+    private var tapBed: some Gesture {
+        SpatialTapGesture()
+            .targetedToAnyEntity()
+            .onEnded { v in
+                if let id = WalkScene.bedID(v.entity) {
+                    withAnimation(.snappy) { model.selectedBed = id }
+                }
+            }
+    }
+
+    private func zoom(by factor: Float, relative: Bool) {
+        let start = relative ? (state.dragStart ?? state.orbit) : state.orbit
+        if relative { state.dragStart = start }
+        state.goal = nil
+        state.shot = nil
+        state.orbit.distance = min(max(start.distance * factor, 2.5), 120)
+    }
+
+    private func installMonitors() {
+        scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+            guard state.hovering else { return event }
+            let dy = Float(event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 8)
+            zoom(by: exp(-dy * 0.004), relative: false)
+            return nil
+        }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard model.section == .walk, event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
+                  !(NSApp.keyWindow?.firstResponder is NSText) else { return event }
+            switch event.keyCode {
+            case 49: state.playing.toggle(); return nil // space
+            case 53 where state.present: withAnimation { state.present = false }; return nil // esc
+            default: return event
+            }
+        }
+    }
+
+    private func removeMonitors() {
+        if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        scrollMonitor = nil
+        keyMonitor = nil
+    }
+
+    // MARK: Labels
+
+    private func labels(size: CGSize) -> some View {
+        let orbit = state.orbit
+        return ZStack(alignment: .topLeading) {
+            ForEach(model.beds) { bed in
+                if let p = scene.beds[bed.id]?.labelPoint,
+                   let pt = orbit.project(p, size: size, fovDegrees: WalkScene.fov),
+                   (0...size.width).contains(pt.x), (0...size.height).contains(pt.y) {
+                    let hours = model.garden?.hours(bed.id, month: layerMonth) ?? 0
+                    let selected = bed.id == model.selectedBed
+                    HStack(spacing: 5) {
+                        Text(bed.id).font(.system(size: 12, weight: .bold, design: .rounded))
+                        if state.sunLayer {
+                            Text(String(format: "%.1f h", hours))
+                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                .foregroundStyle(selected ? .white.opacity(0.85) : Theme.ink2)
+                        }
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .foregroundStyle(selected ? .white : Theme.ink)
+                    .background(selected ? AnyShapeStyle(Theme.green) : AnyShapeStyle(.regularMaterial), in: Capsule())
+                    .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
+                    .fixedSize()
+                    .position(pt)
+                }
+            }
+        }
+        .frame(width: size.width, height: size.height)
+    }
+
+    // MARK: Chrome
+
+    private var chrome: some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
+                titleCard
+                shotPicker
+                Spacer(minLength: 0)
+                timeline
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(spacing: 12) {
+                BedInspector()
+                    .frame(width: 320)
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(20)
+        .transition(.opacity)
+    }
+
+    private var titleCard: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Walkthrough")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                Text("\(state.date.formatted(.dateTime.month(.wide).day())) · \(clock(state.hours)) · sun \(Int(sun.altitude.rounded()))° up, \(compass(sun.azimuth))")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.ink2)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+            }
+            Spacer(minLength: 12)
+            Button {
+                withAnimation(.snappy) { state.present = true }
+            } label: {
+                Label("Present", systemImage: "play.rectangle")
+            }
+            .buttonStyle(GreenButtonStyle())
+            .help("Hide the panels (Esc to come back)")
+        }
+        .padding(.horizontal, 18).padding(.vertical, 14)
+        .frame(maxWidth: 560)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+    }
+
+    private var shotPicker: some View {
+        HStack(spacing: 6) {
+            ForEach(Shot.allCases) { shot in
+                let on = state.shot == shot
+                Button {
+                    state.go(shot, frame: scene.frame)
+                } label: {
+                    Text(shot.title)
+                        .font(.system(size: 12, weight: on ? .bold : .medium))
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .foregroundStyle(on ? .white : Theme.ink)
+                        .background(on ? AnyShapeStyle(Theme.green) : AnyShapeStyle(.regularMaterial), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help(shot.caption)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+
+    private var timeline: some View {
+        let d = day
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Button {
+                    state.playing.toggle()
+                } label: {
+                    Image(systemName: state.playing ? "pause.fill" : "play.fill")
+                        .font(.system(size: 15, weight: .bold))
+                        .frame(width: 40, height: 40)
+                        .foregroundStyle(.white)
+                        .background(Theme.green, in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(state.playing ? "Pause" : "Play the day")
+                .keyboardShortcut(.space, modifiers: [])
+
+                Text(clock(state.hours))
+                    .font(Theme.number(26))
+                    .foregroundStyle(Theme.ink)
+                    .monospacedDigit()
+                    .frame(width: 112, alignment: .leading)
+
+                Slider(value: $state.hours, in: d.sunrise...d.sunset)
+                    .accessibilityLabel("Time of day")
+                    .accessibilityValue(clock(state.hours))
+                    .onChange(of: state.hours) { _, h in
+                        if h < d.sunrise || h > d.sunset { state.hours = min(max(h, d.sunrise), d.sunset) }
+                    }
+
+                DatePicker("Day", selection: $state.date, displayedComponents: .date)
+                    .labelsHidden()
+                    .datePickerStyle(.compact)
+                    .frame(width: 110)
+                    .onChange(of: state.date) { _, _ in
+                        let nd = day
+                        state.hours = min(max(state.hours, nd.sunrise + 0.02), nd.sunset - 0.02)
+                    }
+            }
+
+            HStack(spacing: 6) {
+                ForEach(presets(d), id: \.0) { name, h in
+                    let on = abs(state.hours - h) < 0.05
+                    Button {
+                        withAnimation(.snappy) { state.hours = h }
+                    } label: {
+                        Text(name)
+                            .font(.system(size: 12, weight: on ? .bold : .medium))
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .foregroundStyle(on ? Theme.ink : Theme.ink2)
+                            .background(on ? Theme.warn : Theme.field, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer(minLength: 12)
+                LayerToggle(title: "Sun hours", systemImage: "sun.max.fill", on: $state.sunLayer)
+                LayerToggle(title: "Shadows", systemImage: "circle.lefthalf.filled", on: $state.shadows)
+                LayerToggle(title: "Labels", systemImage: "tag.fill", on: $state.labels)
+            }
+
+            if state.sunLayer {
+                HStack(spacing: 10) {
+                    Text("Bed tops show sun hours for \(Theme.monthName(layerMonth))")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Theme.ink3)
+                    ForEach(Theme.sunLegend, id: \.label) { item in
+                        HStack(spacing: 4) {
+                            RoundedRectangle(cornerRadius: 3).fill(Theme.sunFill(item.hours)).frame(width: 12, height: 12)
+                            Text(item.label).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.ink2)
+                        }
+                    }
+                    if ProcessInfo.processInfo.environment["GARDEN_FPS"] != nil {
+                        Text("\(Int(state.fps.rounded())) fps").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.ink3)
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: 820)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .shadow(color: .black.opacity(0.1), radius: 14, y: 6)
+    }
+
+    private var presentCaption: some View {
+        VStack {
+            Spacer()
+            HStack(spacing: 14) {
+                Button { state.playing.toggle() } label: {
+                    Image(systemName: state.playing ? "pause.fill" : "play.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .frame(width: 32, height: 32)
+                        .foregroundStyle(.white)
+                        .background(.white.opacity(0.25), in: Circle())
+                }
+                .buttonStyle(.plain)
+                Text("\(state.date.formatted(.dateTime.month(.wide).day())) · \(clock(state.hours))")
+                    .font(.system(size: 18, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                Button { withAnimation(.snappy) { state.present = false } } label: {
+                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.8))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Leave present mode")
+            }
+            .padding(.horizontal, 18).padding(.vertical, 10)
+            .background(.black.opacity(0.35), in: Capsule())
+            .padding(.bottom, 28)
+        }
+        .transition(.opacity)
+    }
+
+    // MARK: Helpers
+
+    private func presets(_ d: SunEngine.Day) -> [(String, Double)] {
+        [("Sunrise", d.sunrise + 0.05), ("9 AM", 9), ("Noon", 12), ("3 PM", 15), ("6 PM", 18), ("Sunset", d.sunset - 0.05)]
+    }
+
+    private func clock(_ h: Double) -> String {
+        let total = Int((h * 60).rounded())
+        let hh = total / 60, mm = total % 60
+        return String(format: "%d:%02d %@", (hh + 11) % 12 + 1, mm, hh < 12 ? "AM" : "PM")
+    }
+
+    private func compass(_ az: Double) -> String {
+        let names = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
+        return names[Int(((az.truncatingRemainder(dividingBy: 360) + 360 + 22.5) / 45).rounded(.down)) % 8]
+    }
+}
+
+/// A small on/off chip for a scene layer.
+private struct LayerToggle: View {
+    let title: String
+    let systemImage: String
+    @Binding var on: Bool
+
+    var body: some View {
+        Button { withAnimation(.snappy) { on.toggle() } } label: {
+            Label(title, systemImage: systemImage)
+                .font(.system(size: 12, weight: .semibold))
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .foregroundStyle(on ? Theme.greenDeep : Theme.ink3)
+                .background(on ? Theme.greenSoft : Theme.field, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// The sky behind the scene, following the sun from night blue through dawn to day.
+private struct Sky: View {
+    let altitude: Double
+
+    var body: some View {
+        let (top, horizon) = Self.colours(altitude)
+        LinearGradient(colors: [top, horizon], startPoint: .top, endPoint: .bottom)
+    }
+
+    static func colours(_ alt: Double) -> (Color, Color) {
+        let night = (top: SIMD3<Double>(0x3A, 0x46, 0x63), horizon: SIMD3<Double>(0x5A, 0x63, 0x80))
+        let low = (top: SIMD3<Double>(0x8F, 0xA8, 0xC8), horizon: SIMD3<Double>(0xF7, 0xB2, 0x7A))
+        let day = (top: SIMD3<Double>(0x9C, 0xCB, 0xEC), horizon: SIMD3<Double>(0xC6, 0xDD, 0xEA))
+        func mix(_ a: SIMD3<Double>, _ b: SIMD3<Double>, _ t: Double) -> SIMD3<Double> { a + (b - a) * min(max(t, 0), 1) }
+        let top: SIMD3<Double>, horizon: SIMD3<Double>
+        if alt < 4 {
+            let t = (alt + 4) / 8
+            top = mix(night.top, low.top, t); horizon = mix(night.horizon, low.horizon, t)
+        } else {
+            let t = (alt - 4) / 16
+            top = mix(low.top, day.top, t); horizon = mix(low.horizon, day.horizon, t)
+        }
+        func c(_ v: SIMD3<Double>) -> Color { Color(.sRGB, red: v.x / 255, green: v.y / 255, blue: v.z / 255) }
+        return (c(top), c(horizon))
+    }
+}
+
+extension Theme {
+    /// The sun ramp as raw RGB, for RealityKit materials.
+    static func sunHex(_ hours: Double) -> UInt32 {
+        switch hours {
+        case 8.5...: 0xF59A0B
+        case 6.5..<8.5: 0xF2C54A
+        case 4.5..<6.5: 0xDCCB8E
+        case 2.5..<4.5: 0x64718C
+        default: 0x3A4663
+        }
+    }
+}

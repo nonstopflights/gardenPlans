@@ -63,15 +63,7 @@ struct ContentView: View {
             case .plan: PlanView()
             case .season: SeasonView()
             case .plants: PlantsView()
-            case .walk:
-                ContentUnavailableView {
-                    Label("Walkthrough", systemImage: "figure.walk")
-                } description: {
-                    Text("The 3D walk through the garden for \(Theme.monthName(model.month)), bed \(model.selectedBed ?? "A1"), arrives in Phase 4.")
-                } actions: {
-                    Button("Back to Plan and sun") { model.section = .plan }
-                        .buttonStyle(GreenButtonStyle())
-                }
+            case .walk: WalkView()
             }
         }
     }
