@@ -11,9 +11,10 @@ struct GardenMacApp: App {
         WindowGroup("Garden") {
             ContentView()
                 .environment(model)
-                .frame(minWidth: 900, minHeight: 560)
+                .frame(minWidth: 1180, minHeight: 700)
         }
-        .windowToolbarStyle(.unified)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1440, height: 900)
     }
 }
 
@@ -37,7 +38,7 @@ final class GardenModel {
     private(set) var garden: Garden?
     var error: String?
     // The selection lives here (not in view @State) so every screen shares it.
-    var section: Section = .sun
+    var section: Section = .plan
     var selectedBed: String? = "A4"
     var selectedPlant: Plant.ID?
     var monthIndex = 3 // June

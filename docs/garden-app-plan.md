@@ -120,7 +120,19 @@ season plan per bed.
   autosave (700 ms) with a toolbar status, and undo/redo through the window's undo manager.
 - 26 tests pass. Still plain system styling: Phase 3 restyles these screens to the boards.
 
-### Phase 3 — Mac shell and the three flat screens
+### Phase 3 — Mac shell and the three flat screens (restyle done; side-by-side check open)
+Status: the board look is in. The board tokens, cards, pill segments and a shared
+`GardenMap` live in `Theme.swift`. The shell is a custom sidebar with a hidden title bar
+instead of `NavigationSplitView`, and the app is held to light mode as the boards are.
+The sidebar holds nav (⌘1–4), a context card per screen and the save status. Each screen
+is in its own file: `PlanView` (map, heat grid with arrow keys, inspector), `SeasonView`
+(editable table, height map, summary) and `PlantsView` (a sortable custom table, editor,
+placement map, bed card with time-of-day bars and the shade note). Editing, undo and
+autosave are unchanged, and all 29 tests pass. Still to do: a side-by-side comparison
+with the boards at 1440 × 900, and a full VoiceOver pass. The walkthrough is a
+placeholder until Phase 4.
+
+Original plan:
 - `NavigationSplitView`: sidebar (Walkthrough, Plan and sun, Season, Plants, bed list with
   hours for the chosen month), content, inspector.
 - **Plan and sun:** plan drawn with `Canvas` from `beds.json`, month segmented control,
