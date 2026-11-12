@@ -1,0 +1,6 @@
+// Signing for the Garden Mac app. Xcode manages certificates and profiles (automatic
+// signing); change the team here, or in Xcode under Signing & Capabilities.
+DEVELOPMENT_TEAM = 6LD78W3MGT
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = Apple Development
+PRODUCT_BUNDLE_IDENTIFIER = net.elchert.garden

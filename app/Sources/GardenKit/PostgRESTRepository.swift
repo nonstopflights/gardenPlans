@@ -90,10 +90,27 @@ extension PostgRESTRepository {
     }
 }
 
-/// Reads a generic password from the login Keychain.
+/// Reads a generic password from the login Keychain without ever showing a prompt.
 enum Keychain {
     static func password(service: String, account: String) -> String? {
-        #if canImport(Security)
+        #if os(macOS)
+        // Ask /usr/bin/security, which created the item and is on its access list. A debug
+        // build is unbundled and re-signed on every build, so reading the item directly makes
+        // macOS put up an access prompt that can't be shown and blocks the app's launch.
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/security")
+        process.arguments = ["find-generic-password", "-s", service, "-a", account, "-w"]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        let deadline = Date().addingTimeInterval(5)
+        while process.isRunning && Date() < deadline { usleep(20_000) }
+        if process.isRunning { process.terminate(); return nil }
+        guard process.terminationStatus == 0 else { return nil }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        #elseif canImport(Security)
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

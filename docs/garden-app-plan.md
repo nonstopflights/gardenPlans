@@ -45,10 +45,9 @@ walkthrough with a live day simulation. Local only: no account, no server, no ne
 
 ## Prerequisite
 
-Xcode is **not installed** on this Mac (only the command line tools; Unity is). Install Xcode
-from the App Store, then run `sudo xcode-select -s /Applications/Xcode.app`. A free Apple ID
-is enough to run on the Mac and on a personal iPhone (7-day signing). The paid developer
-programme is only needed for TestFlight, App Store, or iCloud sync.
+Xcode 27.2 is installed (export `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`
+for command-line builds). The user joined the paid developer programme on 2026-11-11, so
+TestFlight, Developer ID/notarization and iCloud are available.
 
 ## Phases
 
@@ -63,8 +62,16 @@ programme is only needed for TestFlight, App Store, or iCloud sync.
 - Built and tested with Xcode 27.2 (the Command Line Tools alone lack the SwiftUI macro
   plugin, so `@State` and `#Preview` need Xcode). Selection (section, month) lives in the
   `@Observable` model so every screen shares it.
-- Still to do: an Xcode app target around the package for signing and an icon, and an iOS
-  simulator runtime (Xcode > Settings > Components) before the iPhone phase.
+- Signed app (2026-11-11, paid developer account): `app/MacApp/Garden.xcodeproj` builds
+  `Garden.app` (bundle id `net.elchert.garden`). Its app code is the package's
+  `Sources/GardenMac` folder (a synchronized group, so `swift run` keeps working) and it links
+  `GardenKit` from the local package. Automatic signing with the team in
+  `app/MacApp/Signing.xcconfig`, hardened runtime, no sandbox (the app writes to the repo's
+  `data/` folder and reads the token through `/usr/bin/security`). Build from the terminal:
+  `xcodebuild -project app/MacApp/Garden.xcodeproj -scheme Garden -derivedDataPath app/.build/xcode -allowProvisioningUpdates build`.
+- Still to do: the app icon (empty `AppIcon` set, Phase 7), Developer ID signing and
+  notarization for copies on other Macs, and an iOS simulator runtime (Xcode > Settings >
+  Components) before the iPhone phase.
 
 ### Phase 1 — Data layer (done)
 - Contract 1.1.0 adds `data/planting.json` (per bed: height class, spring/summer/fall crop or
