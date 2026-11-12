@@ -86,5 +86,29 @@ enum WalkSnapshot {
             try rep.representation(using: .png, properties: [:])!.write(to: folder.appending(path: "\(r.name).png"))
             print("wrote \(r.name) alt \(String(format: "%.1f", sun.altitude)) az \(String(format: "%.1f", sun.azimuth))")
         }
+
+        // Frame budget: play June 21 sunrise to sunset over 240 frames with a slowly turning
+        // camera, the same per-frame work the live view does.
+        let day = SunEngine.day(year: 2026, month: 6, day: 21, latitude: site.latitude, longitude: site.longitude)
+        var orbit = Shot.overview.orbit(scene.frame)
+        let frames = 240
+        let start = ContinuousClock.now
+        for f in 0..<frames {
+            let hour = day.sunrise + (day.sunset - day.sunrise) * Double(f) / Double(frames - 1)
+            scene.applySun(SunEngine.position(at: SunEngine.date(year: 2026, month: 6, day: 21, localHours: hour),
+                                              latitude: site.latitude, longitude: site.longitude))
+            orbit.yaw += 0.004
+            scene.applyCamera(orbit)
+            await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+                do {
+                    try renderer.updateAndRender(deltaTime: 1.0 / 60, cameraOutput: output, onComplete: { _ in c.resume() })
+                } catch { c.resume() }
+            }
+        }
+        let elapsed = ContinuousClock.now - start
+        let ms = Double(elapsed.components.seconds) * 1000 + Double(elapsed.components.attoseconds) / 1e15
+        let perFrame = ms / Double(frames)
+        print(String(format: "day playback: %.2f ms per frame at %dx%d (%.0f fps if bound by rendering)",
+                     perFrame, w, h, 1000 / perFrame))
     }
 }

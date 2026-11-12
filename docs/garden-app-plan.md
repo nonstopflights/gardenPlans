@@ -156,6 +156,16 @@ Original plan:
 - Click a bed → inspector, same as the other screens.
 - Done when: a full day plays at 60 fps on this Mac, and the shadow on A4 at 2 pm on
   June 21 agrees with `direction.json` (the oaks take over after about 2 pm).
+- **Status (2026-11-12): built.** `WalkScene` / `WalkView` in GardenMac, `Terrain` in GardenKit.
+  - A4 check: the `a4AfternoonShadeMatchesDirection` test ray-marches the same terrain the
+    scene draws; A4 is lit at 2 pm and shaded by 4:30 pm, and its 2–4 pm sun is within 0.5 h
+    of `direction.json` (1.63 h). Offscreen renders agree.
+  - Frame budget: `Garden --walk-snapshots <folder>` renders six stills plus a 240-frame
+    June 21 day playback; 5.6 ms per frame at 1600 × 1000 on a debug build (about 178 fps).
+  - Still to check on screen: the sky gradient behind the 3D view, labels, drag/zoom and
+    click-to-select, live fps (`GARDEN_FPS=1`).
+  - Polish: trees come from the height grid and look like blocky walls; soften them with
+    crown shapes before the presentation.
 
 ### Phase 5 — Presentation extras ("wow")
 In priority order; stop wherever time runs out.
