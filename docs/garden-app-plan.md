@@ -164,8 +164,12 @@ Original plan:
     June 21 day playback; 5.6 ms per frame at 1600 × 1000 on a debug build (about 178 fps).
   - Still to check on screen: the sky gradient behind the 3D view, labels, drag/zoom and
     click-to-select, live fps (`GARDEN_FPS=1`).
-  - Polish: trees come from the height grid and look like blocky walls; soften them with
-    crown shapes before the presentation.
+  - **2026-11-16:** trees are rounded crowns on trunks (GardenStyle palette), cones for
+    pines, columns for arborvitae, with a crown-aware sun test that matches the grid (A4 on
+    June 21: lit at 2 pm, shaded at 4:30 pm, 1.55 h from 2 to 4 pm against 1.63 h). Day
+    playback about 4.8 ms per frame. Live-window checks still need a pass by eye (agents
+    lack Screen Recording permission). Follow-up: smooth the spiky lawn and draw the house
+    as a building instead of a heightfield.
 
 ### Phase 5 — Presentation extras ("wow")
 In priority order; stop wherever time runs out.
