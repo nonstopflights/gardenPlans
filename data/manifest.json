@@ -1,6 +1,6 @@
 {
   "$schema": "schema/manifest.schema.json",
-  "contractVersion": "1.2.0",
+  "contractVersion": "1.3.0",
   "files": [
     {
       "id": "site",
@@ -70,9 +70,17 @@
       "id": "plants",
       "path": "plants.json",
       "schema": "schema/plants.schema.json",
-      "bytes": 2776,
-      "sha256": "13cdb647261183faa528734e9b83f36d7cf4ffc4d5a58176356b7e93ace4dd7d",
+      "bytes": 2775,
+      "sha256": "cb4c91f9e53d6b706d119fa4b16fdc488b1c617b0606d700b09b8a276841d74a",
       "description": "Placed plants: variety, family, seed tray, height class, seed status and bed."
+    },
+    {
+      "id": "sunNeeds",
+      "path": "sun_needs.json",
+      "schema": "schema/sun_needs.schema.json",
+      "bytes": 158,
+      "sha256": "d84d4788ce181375ac65e5965a7a8a71a8954dd0664ec57b9cde0a4c532c8f3b",
+      "description": "Hours of direct sun a day each crop family needs (optional, contract 1.3.0)."
     }
   ]
 }

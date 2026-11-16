@@ -1,0 +1,7 @@
+{
+  "tomato": { "min": 8 },
+  "pepper": { "min": 8 },
+  "bean": { "min": 6 },
+  "brassica": { "min": 4, "max": 8.5 },
+  "lettuce": { "min": 3, "max": 7.5 }
+}

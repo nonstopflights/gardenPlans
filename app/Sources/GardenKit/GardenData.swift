@@ -100,7 +100,7 @@ public struct GardenStore: Sendable {
     public func load() throws -> Garden {
         try Garden(site: site(), beds: beds(), sun: sunHours(), sunByTimeOfDay: sunByTimeOfDay(),
                    cropShade: cropShade(), planting: planting(), plants: plants(),
-                   contractVersion: manifest.contractVersion)
+                   sunNeeds: sunNeeds(), contractVersion: manifest.contractVersion)
     }
 }
 
@@ -114,11 +114,13 @@ public struct Garden: Sendable {
     public let cropShade: CropShade
     public var planting: SeasonPlan
     public var plants: [Plant]
+    /// Crop family → hours of sun it needs (empty before contract 1.3.0).
+    public let sunNeeds: [String: SunNeed]
     public let contractVersion: String
 
     public init(site: SiteInfo, beds: [Bed], sun: [String: BedSun],
                 sunByTimeOfDay: [String: [Int: SunByTimeOfDay]], cropShade: CropShade,
-                planting: SeasonPlan, plants: [Plant], contractVersion: String) {
+                planting: SeasonPlan, plants: [Plant], sunNeeds: [String: SunNeed] = [:], contractVersion: String) {
         self.site = site
         self.beds = beds.sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
         self.sun = sun
@@ -126,6 +128,7 @@ public struct Garden: Sendable {
         self.cropShade = cropShade
         self.planting = planting
         self.plants = plants
+        self.sunNeeds = sunNeeds
         self.contractVersion = contractVersion
     }
 

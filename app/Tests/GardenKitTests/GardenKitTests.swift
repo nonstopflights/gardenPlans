@@ -9,7 +9,7 @@ import Testing
 
     @Test func manifestIsSupported() {
         #expect(store.manifest.major == Contract.supportedMajor)
-        #expect(store.manifest.files.count == 9)
+        #expect(store.manifest.files.count == 10)
     }
 
     @Test func everyFileMatchesItsChecksum() throws {

@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-CONTRACT_VERSION = "1.2.0"
+CONTRACT_VERSION = "1.3.0"
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 
@@ -27,6 +27,7 @@ FILES = [
     ("heightModel", "dsm.json", "Heights of trees and buildings that shade the garden."),
     ("planting", "planting.json", "What grows in each bed in spring, summer and fall, and its height class."),
     ("plants", "plants.json", "Placed plants: variety, family, seed tray, height class, seed status and bed."),
+    ("sunNeeds", "sun_needs.json", "Hours of direct sun a day each crop family needs (optional, contract 1.3.0)."),
 ]
 
 

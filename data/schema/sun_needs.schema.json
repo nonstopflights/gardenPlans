@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sun_needs.schema.json",
+  "title": "Sun needs",
+  "description": "Hours of direct sun a day each crop family needs, keyed by the family names used in plants.json. min is required; max is left out when more sun never hurts. Families without an entry are left out of \"What fits where\".",
+  "type": "object",
+  "propertyNames": { "pattern": "^[a-z][a-z-]*$" },
+  "additionalProperties": {
+    "type": "object",
+    "required": ["min"],
+    "properties": {
+      "min": { "type": "number", "minimum": 0, "maximum": 24 },
+      "max": { "type": "number", "minimum": 0, "maximum": 24 }
+    }
+  }
+}
