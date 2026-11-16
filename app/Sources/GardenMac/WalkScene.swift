@@ -179,7 +179,12 @@ final class WalkScene {
 
         let canopy = canopy ?? Canopy(terrain)
         root.addChild(stylized)
-        if let ground = Self.terrainEntity(terrain, ground: canopy.ground) { stylized.addChild(ground) }
+        if let ground = Self.terrainEntity(terrain, ground: Self.displayGround(terrain, ground: canopy.ground)) {
+            stylized.addChild(ground)
+        }
+        if let heights = try? GardenStore().heightModel(), let house = HouseBox(heights, terrain: terrain) {
+            stylized.addChild(house.entity())
+        }
         let (sheds, hedges) = Self.splitCasters(terrain)
         stylized.addChild(shedColumns(sheds, res: terrain.res))
         let mid = frame.en(u: -4, v: -13)
@@ -260,6 +265,54 @@ final class WalkScene {
                        space: CGColorSpace(name: CGColorSpace.sRGB)!,
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+
+    /// The ground as drawn (never for the sun maths, which reads `Terrain` itself): building cells
+    /// filled from the lawn around them (the house is drawn as a `HouseBox`), then a 5×5 median
+    /// and a 3×3 mean so the lawn's scan noise doesn't read as saw-tooth ridges.
+    static func displayGround(_ t: Terrain, ground: [Double]) -> [Double] {
+        let W = t.columns, H = t.rows
+        var g = ground
+        var known = (0..<(W * H)).map { t.surface(row: $0 / W, column: $0 % W) != 5 }
+        // Fill building cells inward from their known neighbours.
+        var pending = known.indices.filter { !known[$0] }
+        while !pending.isEmpty {
+            var next: [Int] = [], filled: [(Int, Double)] = []
+            for c in pending {
+                let i = c / W, j = c % W
+                var sum = 0.0, n = 0
+                for (di, dj) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                    let a = i + di, b = j + dj
+                    guard a >= 0, a < H, b >= 0, b < W, known[a * W + b] else { continue }
+                    sum += g[a * W + b]; n += 1
+                }
+                if n > 0 { filled.append((c, sum / Double(n))) } else { next.append(c) }
+            }
+            if filled.isEmpty { break }
+            for (c, v) in filled { g[c] = v; known[c] = true }
+            pending = next
+        }
+        func filter(_ src: [Double], radius r: Int, median: Bool) -> [Double] {
+            var out = src
+            var window = [Double]()
+            window.reserveCapacity((2 * r + 1) * (2 * r + 1))
+            for i in 0..<H {
+                for j in 0..<W {
+                    window.removeAll(keepingCapacity: true)
+                    for a in max(i - r, 0)...min(i + r, H - 1) {
+                        for b in max(j - r, 0)...min(j + r, W - 1) { window.append(src[a * W + b]) }
+                    }
+                    if median {
+                        window.sort()
+                        out[i * W + j] = window[window.count / 2]
+                    } else {
+                        out[i * W + j] = window.reduce(0, +) / Double(window.count)
+                    }
+                }
+            }
+            return out
+        }
+        return filter(filter(g, radius: 2, median: true), radius: 1, median: false)
     }
 
     /// Casters standing on the shed's roof cells, and the rest (the back-border hedge).
@@ -529,5 +582,112 @@ extension NSColor {
     convenience init(hex: UInt32) {
         self.init(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
                   blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+}
+
+// MARK: - House
+
+/// The house as a building: a box with a pitched roof over the smallest rectangle around its
+/// dsm.json footprint, ridge along the long side at the group's top, eaves at 60% of the height,
+/// standing on the ground around it. Replaces the scanned heightfield, which read as a jagged block.
+struct HouseBox {
+    let center: (east: Double, north: Double)
+    /// Long side (the ridge) bearing from east, radians; and the side lengths.
+    let angle: Double
+    let length: Double, width: Double
+    let base: Double, eaves: Double, ridge: Double
+
+    init?(_ heights: HeightModel, terrain t: Terrain) {
+        guard let (id, group) = heights.groups.first(where: { $0.value.name == "House" }).flatMap({ k, v in Int(k).map { ($0, v) } }),
+              let grid = Data(base64Encoded: heights.grp), grid.count == heights.W * heights.H else { return nil }
+        var pts: [SIMD2<Double>] = []
+        for (c, g) in grid.enumerated() where Int(g) == id {
+            let i = c / heights.W, j = c % heights.W
+            pts.append([heights.E0 + (Double(j) + 0.5) * heights.res, heights.N1 - (Double(i) + 0.5) * heights.res])
+        }
+        guard pts.count > 4 else { return nil }
+        // Smallest-area rectangle over 1° steps, cells counted to their outer edges.
+        let half = heights.res / 2
+        var best = (area: Double.infinity, angle: 0.0, lo: SIMD2<Double>(), hi: SIMD2<Double>())
+        for deg in 0..<180 {
+            let a = Double(deg) * .pi / 180
+            let ax = SIMD2(cos(a), sin(a)), ay = SIMD2(-sin(a), cos(a))
+            var lo = SIMD2(Double.infinity, .infinity), hi = -lo
+            for p in pts {
+                let q = SIMD2((p * ax).sum(), (p * ay).sum())
+                lo = simd_min(lo, q); hi = simd_max(hi, q)
+            }
+            let area = (hi.x - lo.x + 2 * half) * (hi.y - lo.y + 2 * half)
+            if area < best.area { best = (area, a, lo, hi) }
+        }
+        var size = best.hi - best.lo + 2 * half
+        var a = best.angle
+        if size.y > size.x { size = [size.y, size.x]; a += .pi / 2 }
+        let mid = (best.lo + best.hi) / 2
+        let ax = SIMD2(cos(best.angle), sin(best.angle)), ay = SIMD2(-sin(best.angle), cos(best.angle))
+        let c = mid.x * ax + mid.y * ay
+        center = (c.x, c.y)
+        angle = a
+        length = size.x; width = size.y
+        // Ground: the median of the lawn cells within 2 m of the rectangle's corners' circle.
+        var around: [Double] = []
+        let reach = simd_length(size) / 2 + 2
+        for i in 0..<t.rows {
+            for j in 0..<t.columns where t.surface(row: i, column: j) == 0 {
+                let d = SIMD2(t.east(column: j) - c.x, t.north(row: i) - c.y)
+                if simd_length(d) < reach { around.append(t.height(row: i, column: j)) }
+            }
+        }
+        around.sort()
+        base = around.isEmpty ? group.base : around[around.count / 2]
+        ridge = max(group.top, base + 2.5)
+        eaves = base + 0.6 * (ridge - base)
+    }
+
+    @MainActor
+    func entity() -> Entity {
+        let group = Entity()
+        group.name = "house"
+        group.position = WalkFrame.world(east: center.east, north: center.north, y: base)
+        // Local x along the ridge: world x is east, z is south, so a bearing `angle` from east
+        // (counter-clockwise, toward north) is a turn of +angle about y.
+        group.orientation = simd_quatf(angle: Float(angle), axis: [0, 1, 0])
+        let L = Float(length), Wd = Float(width), wall = Float(eaves - base), rise = Float(ridge - eaves)
+        let walls = ModelEntity(mesh: .generateBox(width: L, height: wall, depth: Wd),
+                                materials: [SimpleMaterial(color: NSColor(hex: 0xD9D2C3), roughness: 0.9, isMetallic: false)])
+        walls.position.y = wall / 2
+        group.addChild(walls)
+        if let roof = Self.roof(length: L + 0.5, width: Wd + 0.6, rise: rise) {
+            let e = ModelEntity(mesh: roof, materials: [SimpleMaterial(color: NSColor(hex: 0x5B5552), roughness: 0.85, isMetallic: false)])
+            e.position.y = wall
+            group.addChild(e)
+        }
+        return group
+    }
+
+    /// A gable roof: two slopes meeting at a ridge along x, and the two triangular gable ends.
+    static func roof(length L: Float, width W: Float, rise: Float) -> MeshResource? {
+        let x = L / 2, z = W / 2
+        var p: [SIMD3<Float>] = [], n: [SIMD3<Float>] = [], idx: [UInt32] = []
+        func quad(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, _ d: SIMD3<Float>) {
+            let k = UInt32(p.count), nn = simd_normalize(simd_cross(b - a, d - a))
+            p += [a, b, c, d]; n += [nn, nn, nn, nn]
+            idx += [k, k + 1, k + 2, k, k + 2, k + 3]
+        }
+        func tri(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>) {
+            let k = UInt32(p.count), nn = simd_normalize(simd_cross(b - a, c - a))
+            p += [a, b, c]; n += [nn, nn, nn]
+            idx += [k, k + 1, k + 2]
+        }
+        // South (+z) slope and north (−z) slope, wound counter-clockwise seen from outside.
+        quad([-x, 0, z], [x, 0, z], [x, rise, 0], [-x, rise, 0])
+        quad([x, 0, -z], [-x, 0, -z], [-x, rise, 0], [x, rise, 0])
+        tri([x, 0, z], [x, 0, -z], [x, rise, 0])
+        tri([-x, 0, -z], [-x, 0, z], [-x, rise, 0])
+        var d = MeshDescriptor(name: "roof")
+        d.positions = MeshBuffers.Positions(p)
+        d.normals = MeshBuffers.Normals(n)
+        d.primitives = .triangles(idx)
+        return try? MeshResource.generate(from: [d])
     }
 }
