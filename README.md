@@ -15,6 +15,8 @@ A raised-bed garden in Willow Street, PA, turned into data: a LiDAR scan, a meas
 | `data/*.json` | Computed results: sun hours by bed, time-of-day splits, crop-shading matrix, walkthrough terrain. |
 | `scan/` | The Polycam scan, cleaned and compressed: `scene.json` (glTF with embedded geometry) and seven 2048 px WebP textures. `scan/original/` (gitignored) holds the full-quality export `11_5_2026.glb` (same geometry, 4096 px JPEGs). From it, `scripts/scan/ortho.py` renders the plan underlay `docs/ortho_hi.webp` (7200 × 3200, same extent as `docs/ortho_uv.png`) and `scripts/scan/to_usdz.py` writes `scan/original/garden_scan.usdz` for RealityKit. Both are re-runnable with `uv run --with …` (see each script). |
 | `scripts/` | The processing pipeline (Python + Node). |
+| `app/` | The Mac app (Swift, GardenKit). |
+| `web/` | The web app (React + a small Node server). See [web/README.md](web/README.md). |
 | `docs/` | Plant list from the Garden Planner, and reference renders. |
 
 ## Coordinates
@@ -38,7 +40,14 @@ The scripts were written in a scratch workspace, so some input and output paths 
 
 ## Data contract and Mac app
 
-`data/` is the shared source for every client. `data/manifest.json` lists each file with its schema (`data/schema/`), size and SHA-256 under a `contractVersion`. Clients accept the same major version. The Mac app reads it through the `GardenKit` Swift package. A future iOS app can reuse GardenKit, and a web app can fetch `data/manifest.json` directly.
+`data/` is the shared source for every client. `data/manifest.json` lists each file with its schema (`data/schema/`), size and SHA-256 under a `contractVersion`. Clients accept the same major version.
+
+There are two clients, side by side, and both are in use:
+
+- **The Mac app** in `app/` reads `data/` through the `GardenKit` Swift package.
+- **The web app** in `web/` fetches `data/manifest.json` and the files it lists through its own server.
+
+Both read and write the season plan and the plant list in the same PostgREST database at api.elchert.net (the Mac app when its storage is set to the server in Settings), so an edit in one shows up in the other on its next load. The web app's setup, tests and Docker deploy are in [web/README.md](web/README.md).
 
 ```bash
 scripts/app/sync_data.sh               # validate data/, rebuild the manifest, copy into the package
