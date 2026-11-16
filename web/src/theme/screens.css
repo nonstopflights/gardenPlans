@@ -385,3 +385,124 @@
     box-shadow: 0 -2px 18px rgba(0, 0, 0, 0.08);
   }
 }
+
+/* ---------- season ---------- */
+
+.season-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.season-table th,
+.season-table td {
+  padding: 10px 8px;
+  vertical-align: top;
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+
+.season-table thead th {
+  border-top: none;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.season-table tbody th {
+  width: 150px;
+  font-weight: 400;
+}
+
+.season-table tr.current th,
+.season-table tr.current td {
+  background: var(--accent-soft);
+}
+
+.season-meta {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.slot {
+  display: grid;
+  gap: 4px;
+}
+
+.slot-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slot-row .check {
+  flex: none;
+  font-size: 13px;
+}
+
+.slot-note {
+  min-width: 0;
+  font-size: 13px !important;
+  color: var(--muted) !important;
+}
+
+.slot.resting .slot-crop {
+  background: var(--fill);
+  border-style: dashed;
+}
+
+@media (max-width: 900px) {
+  .season-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .season-table,
+  .season-table tbody,
+  .season-table tr,
+  .season-table th,
+  .season-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .season-table tr {
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .season-table tbody th {
+    width: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .season-table th,
+  .season-table td {
+    border-top: none;
+    padding: 6px 0;
+  }
+
+  .season-table .season-meta {
+    margin-top: 0;
+  }
+
+  .season-table td::before {
+    content: attr(data-season);
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+}

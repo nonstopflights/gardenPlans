@@ -7,6 +7,7 @@ import { SignIn } from './shell/SignIn'
 import { createAuth } from './shell/auth'
 import { Placeholder } from './screens/Placeholder'
 import { PlanSun } from './screens/PlanSun'
+import { Season } from './screens/Season'
 
 type AuthState = 'checking' | 'in' | 'out'
 
@@ -98,7 +99,7 @@ function Routed({ store, fetchFn }: Required<AppProps>) {
       <Route path="/signin" element={<SignIn auth={auth} onSignedIn={signedIn} />} />
       <Route element={state === 'in' ? <Shell onSignOut={signOut} /> : <Loading />}>
         <Route index element={<PlanSun />} />
-        <Route path="season" element={<Placeholder title="Season" />} />
+        <Route path="season" element={<Season />} />
         <Route path="plants" element={<Placeholder title="Plants" />} />
         <Route path="walk" element={<Placeholder title="Walkthrough" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
