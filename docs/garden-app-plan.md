@@ -191,7 +191,11 @@ In priority order; stop wherever time runs out.
 - App icon, Dark Mode pass, Dynamic Type on iPhone, Reduce Motion (no auto-play).
 - README section on building the app; `scripts/app/sync_data.sh` documented.
 
-### Phase 8 — Sun map and the new sections (2026-11-15)
+### Phase 8 — Sun map and the new sections (2026-11-15; done 2026-11-16)
+Done on `mac-app` (S1–S7): Sun map, Overview, Garden plan, Journal, Seed library, Season
+calendar and Photos, with seeds, journal and photos imported once from gardenPlanner.
+Deviations are logged in docs/agents/STATUS.md; screenshots in docs/agents/screens/.
+
 Build the UX Pilot render `docs/design/sun-map/render.png` into the Mac app: the Sun map
 replaces "Plan and sun", and the sidebar gains Overview, Garden plan, Journal, Seed
 library, Season calendar and Photos. The full brief, with the render's placeholder values
