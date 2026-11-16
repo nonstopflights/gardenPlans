@@ -34,7 +34,13 @@ public struct ShadowModel: Sendable {
     /// Groups by id; index 0 unused.
     private let groups: [HeightModel.Group?]
     /// Groups switched off (for what-ifs such as "take the oaks away").
-    public var disabled: Set<String> = []
+    public var disabled: Set<String> = [] {
+        didSet { (active, activeMaxTop) = Self.enabled(groups, heights.groups, disabled: disabled) }
+    }
+    /// `groups` with the disabled ones removed, and the tallest top left; rebuilt when
+    /// `disabled` changes so `sunlit` does no string work per ray step.
+    private var active: [HeightModel.Group?]
+    private var activeMaxTop: Double
 
     public init(_ heights: HeightModel) throws {
         guard let norm = Data(base64Encoded: heights.norm), let grp = Data(base64Encoded: heights.grp),
@@ -47,6 +53,17 @@ public struct ShadowModel: Sendable {
         var table = [HeightModel.Group?](repeating: nil, count: 256)
         for (key, group) in heights.groups { if let i = Int(key), i < 256 { table[i] = group } }
         groups = table
+        (active, activeMaxTop) = Self.enabled(table, heights.groups, disabled: [])
+    }
+
+    private static func enabled(_ table: [HeightModel.Group?], _ byKey: [String: HeightModel.Group],
+                                disabled: Set<String>) -> ([HeightModel.Group?], Double) {
+        var active = table
+        for key in disabled { if let i = Int(key), i > 0, i < 256 { active[i] = nil } }
+        // Same keys as before: any group in the file that is not disabled counts toward the top.
+        var maxTop = 0.0
+        for (key, group) in byKey where !disabled.contains(key) { maxTop = max(maxTop, group.top) }
+        return (active, maxTop)
     }
 
     public var latitude: Double { heights.lat }
@@ -78,16 +95,14 @@ public struct ShadowModel: Sendable {
         let h = heights, step = 0.35
         var T = 1.0
         let leaf = Self.leafTransmittance(dayOfYear: doy)
-        var maxTop = 0.0
-        for (key, group) in h.groups where !disabled.contains(key) { maxTop = max(maxTop, group.top) }
-        let dmax = min(160, (maxTop - z) / ta)
+        let dmax = min(160, (activeMaxTop - z) / ta)
         var d = step
         while d <= dmax {
             let x = E + sx * d, y = N + sy * d
             let i = Int(((h.N1 - y) / h.res).rounded(.down)), j = Int(((x - h.E0) / h.res).rounded(.down))
             if i < 0 || j < 0 || i >= h.H || j >= h.W { break }
             let c = i * h.W + j, g = Int(grp[c])
-            if g != 0, let G = groups[g], !disabled.contains(String(g)) {
+            if g != 0, let G = active[g] {
                 let rz = z + d * ta, top = Double(norm[c]) / 255 * G.top
                 if rz < top && rz >= G.base {
                     let t = Self.transmittance(G.kind, leaf: leaf)
