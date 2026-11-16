@@ -187,6 +187,14 @@ In priority order; stop wherever time runs out.
 - App icon, Dark Mode pass, Dynamic Type on iPhone, Reduce Motion (no auto-play).
 - README section on building the app; `scripts/app/sync_data.sh` documented.
 
+### Phase 8 — Sun map and the new sections (2026-11-15)
+Build the UX Pilot render `docs/design/sun-map/render.png` into the Mac app: the Sun map
+replaces "Plan and sun", and the sidebar gains Overview, Garden plan, Journal, Seed
+library, Season calendar and Photos. The full brief, with the render's placeholder values
+called out, the steps S1–S7, the 1.3.0 contract additions and the questions for Adam, is
+in [sun-map-build-brief.md](sun-map-build-brief.md). It replaces the five-step sun ramp
+in decision 6 with a six-step scale once Adam agrees (question 7 there).
+
 ## Order and size
 
 | Phase | Depends on | Rough size |
@@ -199,6 +207,7 @@ In priority order; stop wherever time runs out.
 | 5 Extras | 4 | medium, pick and choose |
 | 6 iPhone | 3, 4 | medium |
 | 7 Finish | all | small |
+| 8 Sun map and sections | 3 | large, in steps S1–S7 |
 
 Phases 1 and 2 are independent. If the presentation date is close, go 0 → 1 → 2 → 4 →
 Present mode → guided tour, and do Phase 3 afterwards.
