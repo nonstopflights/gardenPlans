@@ -83,7 +83,7 @@ enum Theme {
         case .tall: greenDeep
         case .medium: Color(hex: 0x4E9A6E)
         case .short: Color(hex: 0xA9D2B8)
-        case nil: Color(hex: 0xD0D0D6)
+        case nil: Color(light: 0xD0D0D6, dark: 0x48484E)
         }
     }
 
@@ -91,12 +91,13 @@ enum Theme {
         switch height {
         case .tall, .medium: .white
         case .short: greenDeep
-        case nil: Color(hex: 0x3A3A40)
+        case nil: Color(light: 0x3A3A40, dark: 0xD0D0D6)
         }
     }
 
-    static let restFill = Color(hex: 0xE4E4EA)
-    static let restText = Color(hex: 0x3A3A40)
+    /// Dark mode: a dim grey field, so the light rest-note text (ink3) stays readable on it.
+    static let restFill = Color(light: 0xE4E4EA, dark: 0x3A3A40)
+    static let restText = Color(light: 0x3A3A40, dark: 0xD0D0D6)
 
     // MARK: Type
 
