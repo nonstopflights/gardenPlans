@@ -529,3 +529,117 @@ extension Theme {
     /// The six-step sun scale as raw RGB, for RealityKit materials.
     static func sunHex(_ hours: Double) -> UInt32 { SunScale.hex(hours) }
 }
+
+// MARK: - Bed panel
+
+// The walkthrough keeps its own floating bed panel rather than the Sun map's `.inspector`:
+// it floats over the 3D view and hides with Present.
+
+/// The selected bed: its sun this month, across the season, and what grows there.
+struct BedInspector: View {
+    @Environment(GardenModel.self) private var model
+
+    var body: some View {
+        if let id = model.selectedBed, let bed = model.beds.first(where: { $0.id == id }) {
+            content(bed)
+        } else {
+            Text("Pick a bed on the plan.")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Theme.ink2)
+                .frame(maxWidth: .infinity, minHeight: 200)
+                .card()
+        }
+    }
+
+    private func content(_ bed: Bed) -> some View {
+        let months = model.garden?.months ?? []
+        let hours = model.garden?.hours(bed.id, month: model.month) ?? 0
+        let plan = model.planting?.bed(bed.id)
+        let slot = plan?[model.season]
+        return VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 12) {
+                BedChip(id: bed.id, fill: Theme.sunFill(hours), text: Theme.sunText(hours), size: 56)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Bed \(bed.id)").font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.ink)
+                    Text("\(plan.map { $0.height.rawValue.capitalized + " crops · " } ?? "")\(bed.sizeText)")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.ink2)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 0) {
+                Text(String(format: "%.1f", hours))
+                    .font(Theme.number(52))
+                    .foregroundStyle(Theme.ink)
+                    .contentTransition(.numericText(value: hours))
+                Text("hours of sun a day in \(Theme.monthName(model.month))")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.ink2)
+            }
+            .accessibilityElement(children: .combine)
+
+            HStack(alignment: .bottom, spacing: 5) {
+                ForEach(months.indices, id: \.self) { i in
+                    let h = model.garden?.hours(bed.id, month: months[i]) ?? 0
+                    let on = i == model.monthIndex
+                    VStack(spacing: 4) {
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(Theme.sunFill(h))
+                            .frame(height: max(h * 9, 4))
+                            .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.ink, lineWidth: on ? 2 : 0))
+                        Text(String(Theme.shortMonth(months[i]).prefix(1)))
+                            .font(.system(size: 11, weight: on ? .heavy : .semibold))
+                            .foregroundStyle(on ? Theme.ink : Theme.ink3)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                    .onTapGesture { withAnimation(.snappy) { model.monthIndex = i } }
+                    .accessibilityElement()
+                    .accessibilityLabel(String(format: "%@, %.1f hours", Theme.monthName(months[i]), h))
+                }
+            }
+            .frame(height: 140, alignment: .bottom)
+
+            VStack(alignment: .leading, spacing: 6) {
+                SectionLabel("Growing in \(model.season.rawValue)")
+                Text(slot.map { $0.resting ? "Resting\($0.note.map { " · " + $0 } ?? "")" : ($0.crop ?? "Nothing planned") }
+                     ?? "Nothing planned")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.greenDeep)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.greenSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(notes(bed), id: \.self) { note in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Circle().fill(Theme.sun).frame(width: 6, height: 6)
+                        Text(note).font(.system(size: 13)).foregroundStyle(Theme.ink2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
+            Button { model.section = .walk } label: {
+                Label("See it in the walkthrough", systemImage: "figure.walk")
+            }
+            .buttonStyle(GreenButtonStyle(full: true))
+        }
+        .card()
+        .animation(.snappy(duration: 0.25), value: model.selectedBed)
+        .animation(.snappy(duration: 0.25), value: model.monthIndex)
+    }
+
+    /// When the light comes, and how many plants are placed here.
+    private func notes(_ bed: Bed) -> [String] {
+        var out: [String] = []
+        if let tod = model.garden?.sunByTimeOfDay[bed.id]?[model.month], let best = tod.bins.indices.max(by: { tod.bins[$0] < tod.bins[$1] }) {
+            out.append(String(format: "Most light %@ (%.1f h)", SunByTimeOfDay.windows[best].lowercased(), tod.bins[best]))
+        }
+        let count = model.garden?.plants(in: bed.id).count ?? 0
+        out.append(count == 0 ? "No plants placed here yet" : "\(count) plant\(count == 1 ? "" : "s") placed here")
+        return out
+    }
+}

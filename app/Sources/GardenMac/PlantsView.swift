@@ -53,12 +53,13 @@ struct PlantsView: View {
                         PlantEditor(ids: selection)
                         PlacementCard()
                         BedPlacementCard()
+                        PlantCounts()
                     }
                     .frame(width: 340)
                 }
             }
             .padding(.horizontal, 24)
-            .padding(.top, 36)
+            .padding(.top, 20)
             .padding(.bottom, 24)
         }
         .focusable()

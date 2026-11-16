@@ -15,7 +15,7 @@ struct SeasonView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 ScreenHeader(subtitle: "Season plan \(String(model.planting?.year ?? 0)) · type a crop, or rest a bed",
-                             title: "Season") {
+                             title: "Season calendar") {
                     PillSegments(options: GardenSeason.allCases, selection: $focus, width: 110) { $0.rawValue.capitalized }
                 }
                 HStack(alignment: .top, spacing: 20) {
@@ -23,12 +23,13 @@ struct SeasonView: View {
                     VStack(spacing: 20) {
                         mapCard
                         summaryCard
+                        FrostCard()
                     }
                     .frame(width: 380)
                 }
             }
             .padding(.horizontal, 24)
-            .padding(.top, 36)
+            .padding(.top, 20)
             .padding(.bottom, 24)
         }
         .disabled(!model.canEdit)

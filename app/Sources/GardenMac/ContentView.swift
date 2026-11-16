@@ -1,54 +1,69 @@
+import AppKit
 import GardenKit
 import SwiftUI
 
-enum Section: String, CaseIterable, Identifiable {
-    case walk, plan, season, plants
+/// The window's sections, in sidebar order (docs/sun-map-build-brief.md section 3).
+enum GardenSection: String, CaseIterable, Identifiable {
+    case overview, sunMap, gardenPlan, plants, journal, seeds, season, photos, walk
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .walk: "Walkthrough"
-        case .plan: "Sun map"
-        case .season: "Season"
+        case .overview: "Overview"
+        case .sunMap: "Sun map"
+        case .gardenPlan: "Garden plan"
         case .plants: "Plants"
+        case .journal: "Journal"
+        case .seeds: "Seed library"
+        case .season: "Season calendar"
+        case .photos: "Photos"
+        case .walk: "3D walkthrough"
         }
     }
 
     var symbol: String {
         switch self {
-        case .walk: "figure.walk"
-        case .plan: "sun.max"
-        case .season: "calendar"
+        case .overview: "house"
+        case .sunMap: "sun.max"
+        case .gardenPlan: "square.grid.2x2"
         case .plants: "leaf"
+        case .journal: "book"
+        case .seeds: "archivebox"
+        case .season: "calendar"
+        case .photos: "photo.on.rectangle"
+        case .walk: "figure.walk"
         }
     }
 
+    /// ⌘1 to ⌘9 in sidebar order.
     var shortcut: KeyEquivalent {
-        switch self {
-        case .walk: "1"
-        case .plan: "2"
-        case .season: "3"
-        case .plants: "4"
-        }
+        KeyEquivalent(Character(String((Self.allCases.firstIndex(of: self) ?? 0) + 1)))
     }
 }
 
-/// The window: the boards' sidebar on the left, the chosen screen on the right.
+/// The window: a system sidebar and the chosen section.
 struct ContentView: View {
     @Environment(GardenModel.self) private var model
     @Environment(\.undoManager) private var undoManager
+    @State private var columns = NavigationSplitViewVisibility.all
 
     var body: some View {
-        HStack(spacing: 0) {
+        @Bindable var model = model
+        NavigationSplitView(columnVisibility: $columns) {
             Sidebar()
-                .frame(width: 248)
-            Rectangle().fill(Theme.sidebarLine).frame(width: 1)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 300)
+        } detail: {
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.background)
+                .navigationTitle(model.section.title)
+                .toolbar(removing: .title)
         }
-        .ignoresSafeArea()
         .tint(Theme.green)
+        .background(WindowFrameAutosave())
+        .fileExporter(isPresented: $model.isExportingSunHours,
+                      document: CSVDocument(text: model.garden?.sunHoursCSV() ?? ""),
+                      contentType: .commaSeparatedText, defaultFilename: "sun-hours-\(model.date.year).csv") { _ in }
         .onAppear { model.windowUndoManager = undoManager }
         .onChange(of: undoManager) { _, new in model.windowUndoManager = new }
     }
@@ -59,11 +74,36 @@ struct ContentView: View {
                                    description: Text(error))
         } else {
             switch model.section {
-            case .plan: SunMapView()
+            case .sunMap: SunMapView()
             case .season: SeasonView()
             case .plants: PlantsView()
             case .walk: WalkView()
+            case .overview, .gardenPlan, .journal, .seeds, .photos: SectionPlaceholder(section: model.section)
             }
+        }
+    }
+}
+
+/// Sections whose screens come in later steps (S3 to S7).
+struct SectionPlaceholder: View {
+    let section: GardenSection
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(section.title, systemImage: section.symbol)
+        } description: {
+            Text(description)
+        }
+    }
+
+    private var description: String {
+        switch section {
+        case .overview: "A summary of the garden this week: sun, what to sow, and recent notes."
+        case .gardenPlan: "The measured plan of the beds, paths and surroundings."
+        case .journal: "Dated notes on what you sowed, harvested and saw, bed by bed."
+        case .seeds: "The seeds you have, how many, and when they were packed."
+        case .photos: "Photos of the beds through the season."
+        default: ""
         }
     }
 }
@@ -74,110 +114,115 @@ struct Sidebar: View {
     @Environment(GardenModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 2) {
+        List(selection: Binding(get: { model.section }, set: { if let s = $0 { model.section = s } })) {
+            ForEach(GardenSection.allCases) { section in
+                Label(section.title, systemImage: section.symbol)
+                    .badge(badge(section))
+                    .tag(section)
+            }
+        }
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .top, spacing: 0) { header }
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+    }
+
+    private func badge(_ section: GardenSection) -> Int {
+        switch section {
+        case .plants: model.plants.count
+        // Journal and seed counts arrive with their GardenKit types (S3, S4).
+        default: 0
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(model.site?.name ?? "Garden")
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundStyle(Theme.ink)
+                    .font(.title3.weight(.semibold))
                 Text(model.site?.place ?? "")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.ink2)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
-            .padding(.top, 48)
-            .padding(.bottom, 20)
+            SeasonMenu()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
+    }
 
-            VStack(spacing: 4) {
-                ForEach(Section.allCases) { NavRow(section: $0) }
-            }
-
-            ScrollView {
-                context
-                    .padding(.top, 24)
-            }
-            .scrollIndicators(.never)
-
-            Spacer(minLength: 12)
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ScanCard()
             SaveStatus()
-                .padding(.bottom, 16)
+            HStack {
+                Text(model.site?.place ?? "")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer()
+                SettingsLink {
+                    Image(systemName: "gearshape")
+                }
+                .buttonStyle(.borderless)
+                .help("Settings (⌘,)")
+                .accessibilityLabel("Settings")
+            }
         }
         .padding(.horizontal, 16)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Theme.sidebar)
-    }
-
-    @ViewBuilder private var context: some View {
-        switch model.section {
-        case .plan, .walk: BedSunList()
-        case .season: FrostCard()
-        case .plants: PlantCounts()
-        }
+        .padding(.vertical, 12)
     }
 }
 
-struct NavRow: View {
-    @Environment(GardenModel.self) private var model
-    let section: Section
-
-    var body: some View {
-        let on = model.section == section
-        Button { withAnimation(.snappy(duration: 0.2)) { model.section = section } } label: {
-            HStack(spacing: 10) {
-                Image(systemName: section.symbol)
-                    .font(.system(size: 15, weight: .semibold))
-                    .frame(width: 22)
-                Text(section.title)
-                    .font(.system(size: 15, weight: on ? .semibold : .medium))
-                Spacer()
-            }
-            .foregroundStyle(on ? .white : Theme.sidebarInk)
-            .padding(.horizontal, 12)
-            .frame(height: 44)
-            .background(on ? Theme.green : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .keyboardShortcut(section.shortcut, modifiers: .command)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-}
-
-/// Plan sidebar: every bed with its hours for the chosen month.
-struct BedSunList: View {
+/// "2027 · Summer": the plan year and the season the shown month falls in.
+struct SeasonMenu: View {
     @Environment(GardenModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionLabel("Beds · \(Theme.monthName(model.month)) sun")
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                ForEach(model.beds.sorted { Theme.natural($0.id, $1.id) }) { bed in
-                    let hours = model.garden?.hours(bed.id, month: model.month) ?? 0
-                    let on = model.selectedBed == bed.id
-                    Button { model.selectedBed = bed.id } label: {
-                        HStack(spacing: 8) {
-                            RoundedRectangle(cornerRadius: 4).fill(Theme.sunFill(hours)).frame(width: 14, height: 14)
-                            Text(bed.id).font(.system(size: 13, weight: .bold))
-                            Spacer(minLength: 0)
-                            Text(String(format: "%.1f", hours))
-                                .font(.system(size: 13, weight: .medium, design: .rounded))
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.ink2)
-                        }
-                        .foregroundStyle(Theme.ink)
-                        .padding(.horizontal, 10)
-                        .frame(height: 34)
-                        .background(on ? Theme.card : Theme.card.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(on ? Theme.green : .clear, lineWidth: 1.5))
-                        .contentShape(Rectangle())
+        Menu {
+            ForEach(GardenSeason.allCases) { season in
+                Button {
+                    model.pickSeason(season)
+                } label: {
+                    if season == model.season {
+                        Label(season.rawValue.capitalized, systemImage: "checkmark")
+                    } else {
+                        Text(season.rawValue.capitalized)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(String(format: "Bed %@, %.1f hours", bed.id, hours))
                 }
             }
+        } label: {
+            Text("\(String(model.planting?.year ?? model.date.year)) · \(model.season.rawValue.capitalized)")
         }
+        .menuStyle(.button)
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .fixedSize()
+        .help("Season")
     }
 }
 
-/// Season sidebar: the frost dates that bound the plan.
+/// What the LiDAR scan holds: the beds and the obstructions in the sun model.
+struct ScanCard: View {
+    @Environment(GardenModel.self) private var model
+
+    var body: some View {
+        let obstructions = model.sunMap.shadow?.heights.groups.count ?? 0
+        Label {
+            Text("\(model.beds.count) beds, \(obstructions) obstructions modeled")
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(Theme.green)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Season calendar: the frost dates that bound the plan.
 struct FrostCard: View {
     @Environment(GardenModel.self) private var model
 
@@ -196,9 +241,8 @@ struct FrostCard: View {
                 }
             }
         }
-        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card.opacity(0.7), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .card()
     }
 
     private func row(_ symbol: String, _ title: String, _ date: String) -> some View {
@@ -223,7 +267,7 @@ struct FrostCard: View {
     }
 }
 
-/// Plants sidebar: how many plants of each height, and seeds still to get.
+/// Plants: how many plants of each height, and seeds still to get.
 struct PlantCounts: View {
     @Environment(GardenModel.self) private var model
 
@@ -249,6 +293,8 @@ struct PlantCounts: View {
                 .background(missing == 0 ? Theme.greenSoft : Theme.warn, in: Capsule())
                 .padding(.top, 4)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 }
 
@@ -260,16 +306,16 @@ struct SaveStatus: View {
 
     var body: some View {
         let (text, symbol, color): (String, String, Color) = switch model.saveState {
-        case .idle: ("Saves to \(model.repository.name)", "externaldrive", Theme.ink3)
-        case .pending, .saving: ("Saving…", "arrow.triangle.2.circlepath", Theme.ink2)
+        case .idle: ("Saves to \(model.repository.name)", "externaldrive", .secondary)
+        case .pending, .saving: ("Saving…", "arrow.triangle.2.circlepath", .secondary)
         case let .saved(date): ("Saved \(date.formatted(date: .omitted, time: .shortened)) to \(model.repository.name)",
                                 "checkmark.circle", Theme.green)
-        case .readOnly: ("Read-only: \(model.repository.name)", "lock", Theme.ink3)
+        case .readOnly: ("Read-only: \(model.repository.name)", "lock", .secondary)
         case let .failed(why): ("Not saved: \(why)", "exclamationmark.triangle.fill", .red)
         }
         Label(text, systemImage: symbol)
             .labelStyle(.titleAndIcon)
-            .font(.system(size: 12, weight: .medium))
+            .font(.caption)
             .foregroundStyle(color)
             .lineLimit(2)
             .truncationMode(.tail)
@@ -277,4 +323,20 @@ struct SaveStatus: View {
             .contentTransition(.symbolEffect(.replace))
             .animation(.snappy, value: model.saveState)
     }
+}
+
+// MARK: - Window frame
+
+/// Keeps the window's size and place between launches (not during agent snapshots).
+struct WindowFrameAutosave: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async {
+            guard ProcessInfo.processInfo.environment["GARDEN_WINDOW_SNAPSHOT"] == nil, let window = view.window else { return }
+            window.setFrameAutosaveName("Garden main window")
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }

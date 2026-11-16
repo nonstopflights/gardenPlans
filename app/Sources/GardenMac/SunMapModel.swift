@@ -25,6 +25,21 @@ struct SunDate: Hashable, Sendable {
     }
 }
 
+/// A sun grid over the plan as drawn: GardenKit's `SunField`, or one stitched from strips.
+struct HeatField: Sendable, Equatable {
+    let minU: Double, maxV: Double, res: Double
+    let cols: Int, rows: Int
+    let values: [Double]
+
+    init(minU: Double, maxV: Double, res: Double, cols: Int, rows: Int, values: [Double]) {
+        self.minU = minU; self.maxV = maxV; self.res = res; self.cols = cols; self.rows = rows; self.values = values
+    }
+
+    init(_ f: SunField) { self.init(minU: f.minU, maxV: f.maxV, res: f.res, cols: f.cols, rows: f.rows, values: f.values) }
+
+    func value(col: Int, row: Int) -> Double { values[row * cols + col] }
+}
+
 enum SunMode: String, CaseIterable, Hashable {
     case daily = "Daily total"
     case atTime = "At a time"
@@ -35,11 +50,6 @@ enum SunMode: String, CaseIterable, Hashable {
 /// in sun), and each bed's "when the sun hits" window.
 @MainActor @Observable
 final class SunMapModel {
-    struct Day: Sendable {
-        let field: SunField
-        let bedHours: [String: Double]
-    }
-
     struct Moment: Sendable {
         let field: SunField
         let bedShare: [String: Double]
@@ -49,19 +59,28 @@ final class SunMapModel {
 
     /// The plan card's area in the bed frame: the beds plus the shed, greenhouse, back
     /// border and the tree beside the shed.
-    static let planBounds = PlanBounds(minU: -21, maxU: 12, minV: -20, maxV: 2)
-    static let fieldResolution = 0.5
+    nonisolated static let planBounds = PlanBounds(minU: -21, maxU: 12, minV: -20, maxV: 2)
+    nonisolated static let fieldResolution = 0.5
 
     @ObservationIgnored private(set) var shadow: ShadowModel?
     @ObservationIgnored private var points: [String: [SIMD3<Double>]] = [:]
     @ObservationIgnored private var uBearing = 133.0
     private(set) var footprints: [HeightModel.Footprint] = []
 
-    private(set) var days: [SunDate: Day] = [:]
+    /// Daily heat fields by day: a coarse one first (1 m cells, 30-minute steps), replaced
+    /// by the full one (0.5 m, 15 minutes) for the day on screen.
+    private(set) var fields: [SunDate: HeatField] = [:]
+    /// Live hours per bed for days other than the stored 15ths (10-minute steps, as stored).
+    private(set) var liveBedHours: [SunDate: [String: Double]] = [:]
     private(set) var moment: (key: MomentKey, value: Moment)?
     private(set) var windows: [String: SunWindow] = [:]
 
-    @ObservationIgnored private var dayTasks: Set<SunDate> = []
+    @ObservationIgnored private var fine: Set<SunDate> = []
+    /// Fine field rows done so far for `wanted`, built strip by strip.
+    @ObservationIgnored private var partial: (date: SunDate, strips: [[Double]])?
+    @ObservationIgnored private var wanted: SunDate?
+    @ObservationIgnored private var storedDays: [SunDate] = []
+    @ObservationIgnored private var worker: Task<Void, Never>?
     @ObservationIgnored private var momentTask: Task<Void, Never>?
     @ObservationIgnored private var pendingMoment: MomentKey?
     @ObservationIgnored private var windowTasks: Set<String> = []
@@ -77,31 +96,101 @@ final class SunMapModel {
         footprints = shadow.heights.footprints(uBearingDegrees: uBearing).filter {
             $0.maxU > b.minU - 4 && $0.minU < b.maxU + 4 && $0.maxV > b.minV - 4 && $0.minV < b.maxV + 4
         }
+        let year = garden.planting.year
+        storedDays = garden.months.map { SunDate(year: year, month: $0, day: 15) }
     }
 
     // MARK: Day
 
-    func day(_ date: SunDate) -> Day? { days[date] }
+    nonisolated static let coarseResolution = 1.0
+    nonisolated static let coarseStep = 30.0
+    nonisolated static let fineStep = 15.0
+    /// The fine field is built in strips of rows so a newer request waits at most one strip.
+    nonisolated static let stripHeight = 5.5
 
+    func field(_ date: SunDate) -> HeatField? { fields[date] }
+    func bedHours(_ date: SunDate) -> [String: Double]? { liveBedHours[date] }
+
+    /// Show `date`: its coarse field first, then its live bed hours (other than the 15th),
+    /// then the fine field; once idle, coarse fields for every stored month. A newer request
+    /// takes over between steps, so stale work stops within one step.
     func requestDay(_ date: SunDate) {
-        guard days[date] == nil, !dayTasks.contains(date), let shadow else { return }
-        dayTasks.insert(date)
-        let points = points, u = uBearing, b = Self.planBounds
-        Task {
-            let day = await Task.detached(priority: .userInitiated) {
-                let field = shadow.field(minU: b.minU, maxU: b.maxU, minV: b.minV, maxV: b.maxV, res: 0.5,
-                                         uBearingDegrees: u, year: date.year, month: date.month, day: date.day,
-                                         stepMinutes: 15)
-                var hours: [String: Double] = [:]
-                for (id, p) in points {
-                    let h = shadow.dailyHours(points: p, year: date.year, month: date.month, day: date.day).hours
-                    hours[id] = h.reduce(0, +) / Double(max(h.count, 1))
-                }
-                return Day(field: field, bedHours: hours)
-            }.value
-            days[date] = day
-            dayTasks.remove(date)
+        guard shadow != nil else { return }
+        wanted = date
+        if worker == nil { worker = Task { await runDays() } }
+    }
+
+    private enum Job { case coarse(SunDate), beds(SunDate), fineStrip(SunDate, Int), idle }
+
+    private func nextJob() -> Job {
+        if let d = wanted {
+            if fields[d] == nil { return .coarse(d) }
+            if !d.isStoredDay, liveBedHours[d] == nil { return .beds(d) }
+            if !fine.contains(d) { return .fineStrip(d, partial?.date == d ? partial!.strips.count : 0) }
         }
+        if let d = storedDays.first(where: { fields[$0] == nil }) { return .coarse(d) }
+        return .idle
+    }
+
+    private func runDays() async {
+        while let shadow {
+            let job = nextJob()
+            let points = points, u = uBearing, b = Self.planBounds
+            let timing = ProcessInfo.processInfo.environment["GARDEN_TIMING"] != nil
+            let start = ContinuousClock.now
+            switch job {
+            case .idle:
+                worker = nil
+                return
+            case let .coarse(d):
+                let priority: TaskPriority = d == wanted ? .userInitiated : .utility
+                let f = await Task.detached(priority: priority) {
+                    shadow.field(minU: b.minU, maxU: b.maxU, minV: b.minV, maxV: b.maxV, res: Self.coarseResolution,
+                                 uBearingDegrees: u, year: d.year, month: d.month, day: d.day, stepMinutes: Self.coarseStep)
+                }.value
+                if fields[d] == nil { fields[d] = HeatField(f) }
+                if timing { Self.log("coarse \(d) \(ContinuousClock.now - start)") }
+            case let .beds(d):
+                let ids = Array(points.keys)
+                let hours = await Task.detached(priority: .userInitiated) {
+                    let out = UnsafeMutableBufferPointer<Double>.allocate(capacity: ids.count)
+                    out.initialize(repeating: 0)
+                    defer { out.deallocate() }
+                    nonisolated(unsafe) let o = out
+                    DispatchQueue.concurrentPerform(iterations: ids.count) { i in
+                        let h = shadow.dailyHours(points: points[ids[i]] ?? [], year: d.year, month: d.month, day: d.day).hours
+                        o[i] = h.reduce(0, +) / Double(max(h.count, 1))
+                    }
+                    return Dictionary(uniqueKeysWithValues: zip(ids, out))
+                }.value
+                liveBedHours[d] = hours
+                if timing { Self.log("beds \(d) \(ContinuousClock.now - start)") }
+            case let .fineStrip(d, i):
+                let res = SunMapModel.fieldResolution
+                let top = b.maxV - Double(i) * Self.stripHeight
+                let bottom = max(b.minV, top - Self.stripHeight)
+                let strip = await Task.detached(priority: .utility) {
+                    shadow.field(minU: b.minU, maxU: b.maxU, minV: bottom, maxV: top, res: res,
+                                 uBearingDegrees: u, year: d.year, month: d.month, day: d.day, stepMinutes: Self.fineStep)
+                }.value
+                var strips = partial?.date == d ? partial!.strips : []
+                strips.append(strip.values)
+                if bottom <= b.minV + 1e-9 {
+                    let cols = strip.cols, values = strips.flatMap { $0 }
+                    fields[d] = HeatField(minU: b.minU, maxV: b.maxV, res: res, cols: cols, rows: values.count / cols, values: values)
+                    fine.insert(d)
+                    partial = nil
+                    if timing { Self.log("fine \(d) done") }
+                } else {
+                    partial = (d, strips)
+                }
+            }
+        }
+        worker = nil
+    }
+
+    private static func log(_ text: String) {
+        FileHandle.standardError.write(Data("[timing] \(text)\n".utf8))
     }
 
     // MARK: Moment (latest request wins)
@@ -168,7 +257,7 @@ extension GardenModel {
 
     /// Sun hours for a bed on `date`: stored for the 15th, live otherwise (stored until ready).
     func sunHours(_ bed: String) -> Double? {
-        if !date.isStoredDay, let live = sunMap.day(date)?.bedHours[bed] { return live }
+        if !date.isStoredDay, let live = sunMap.bedHours(date)?[bed] { return live }
         return garden?.hours(bed, month: month)
     }
 

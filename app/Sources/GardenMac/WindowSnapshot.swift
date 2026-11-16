@@ -33,6 +33,14 @@ enum WindowSnapshot {
                 window.setFrame(NSRect(origin: window.frame.origin, size: size), display: true)
                 try? await Task.sleep(for: .seconds(2))
             }
+            // The window server's copy shows what cacheDisplay misses (sidebar rows, the
+            // inspector column, vibrancy). It needs Screen Recording; fall back without it.
+            let shot = Process()
+            shot.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            shot.arguments = ["-x", "-o", "-l", String(window.windowNumber), path]
+            try? FileManager.default.removeItem(atPath: path)
+            if (try? shot.run()) != nil { shot.waitUntilExit() }
+            if shot.terminationStatus == 0, FileManager.default.fileExists(atPath: path) { exit(0) }
             guard let view = window.contentView?.superview ?? window.contentView,
                   let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
             view.cacheDisplay(in: view.bounds, to: rep)

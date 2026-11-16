@@ -13,8 +13,14 @@ struct GardenMacApp: App {
                 .environment(model)
                 .frame(minWidth: 1180, minHeight: 700)
         }
-        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1440, height: 900)
+        .windowToolbarStyle(.unified)
+        .commands { GardenCommands(model: model) }
+
+        Settings {
+            SettingsView()
+                .environment(model)
+        }
     }
 }
 
@@ -23,7 +29,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.regular)
         NSApplication.shared.activate()
-        MainActor.assumeIsolated { WalkSnapshot.runIfRequested() }
+        MainActor.assumeIsolated {
+            WalkSnapshot.runIfRequested()
+            WindowSnapshot.runIfRequested()
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -39,7 +48,20 @@ final class GardenModel {
     private(set) var garden: Garden?
     var error: String?
     // The selection lives here (not in view @State) so every screen shares it.
-    var section: Section = .plan
+    /// The section on screen; remembered between launches (GARDEN_SECTION overrides it).
+    var section: GardenSection = GardenModel.initialSection {
+        didSet {
+            guard section != oldValue else { return }
+            if section != .sunMap { isPlaying = false }
+            if !AppSettings.isSnapshotRun { UserDefaults.standard.set(section.rawValue, forKey: AppSettings.lastSectionKey) }
+        }
+    }
+    /// The Sun map's inspector (⌘⌥I); remembered between launches.
+    var showInspector = UserDefaults.standard.object(forKey: AppSettings.inspectorKey) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(showInspector, forKey: AppSettings.inspectorKey) }
+    }
+    /// Garden > Export Sun Hours… (⌘E) and the season grid's Export button.
+    var isExportingSunHours = false
     var selectedBed: String? = "A4"
     var selectedPlant: Plant.ID?
     var monthIndex = 3 { // June
@@ -79,6 +101,11 @@ final class GardenModel {
     /// Planting season the selected month falls in.
     var season: GardenSeason { GardenSeason(month: month) ?? .summer }
 
+    private static var initialSection: GardenSection {
+        let env = ProcessInfo.processInfo.environment["GARDEN_SECTION"]
+        return (env ?? UserDefaults.standard.string(forKey: AppSettings.lastSectionKey)).flatMap(GardenSection.init(rawValue:)) ?? .sunMap
+    }
+
     init(repository: (any GardenRepository)? = nil) {
         self.repository = repository ?? Self.defaultRepository()
         if !self.repository.canSave { saveState = .readOnly }
@@ -87,7 +114,10 @@ final class GardenModel {
             let store = try GardenStore(source: (self.repository as? FileRepository).map { DirectoryDataSource(root: $0.root) }
                                         ?? BundledDataSource())
             garden = try store.load()
-            if let garden { sunMap.load(store: store, garden: garden) }
+            if let garden {
+                sunMap.load(store: store, garden: garden)
+                setDate(AppSettings.defaultDate.date(year: garden.planting.year, months: garden.months))
+            }
         } catch {
             self.error = String(describing: error)
         }
@@ -99,11 +129,12 @@ final class GardenModel {
     }
 
     /// The PostgREST server when a token is set up (GARDEN_API_TOKEN or the "garden-api"
-    /// Keychain item; GARDEN_STORE=files forces the folder), else the repo's /data folder
+    /// Keychain item; Settings > Storage or GARDEN_STORE=files forces the folder), else the repo's /data folder
     /// when running from a checkout (edits land in git), else the read-only bundled copy.
     static func defaultRepository() -> any GardenRepository {
-        if ProcessInfo.processInfo.environment["GARDEN_STORE"] != "files",
-           let server = PostgRESTRepository.configured() { return server }
+        let choice = ProcessInfo.processInfo.environment["GARDEN_STORE"].flatMap(StorageChoice.init(environment:))
+            ?? AppSettings.storage
+        if choice != .files, let server = PostgRESTRepository.configured() { return server }
         // #filePath is app/Sources/GardenMac/GardenMacApp.swift; the repo root is four levels up.
         let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().appending(path: "data")

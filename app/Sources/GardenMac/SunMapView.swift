@@ -9,66 +9,88 @@ import simd
 struct SunMapView: View {
     @Environment(GardenModel.self) private var model
     @FocusState private var focused: Bool
-    @State private var exporting = false
 
     var body: some View {
+        @Bindable var model = model
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 SunMapHeader()
                 SunTiles()
-                HStack(alignment: .top, spacing: 20) {
-                    VStack(spacing: 20) {
-                        SunPlanCard()
-                        SeasonGridCard(exporting: $exporting)
-                    }
-                    .frame(minWidth: 560)
-                    // The inspector column; S2 moves this into `.inspector`.
-                    SunMapInspector()
-                        .frame(width: 320)
-                }
+                SunPlanCard()
+                SeasonGridCard()
             }
             .padding(.horizontal, 28)
-            .padding(.top, 32)
+            .padding(.top, 20)
             .padding(.bottom, 28)
         }
         .background(Theme.background)
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
-        .onKeyPress(.leftArrow) { moveBed(-1) }
-        .onKeyPress(.rightArrow) { moveBed(1) }
-        .onKeyPress(.upArrow) { moveMonth(-1) }
-        .onKeyPress(.downArrow) { moveMonth(1) }
+        .onKeyPress(.leftArrow) { model.moveBed(-1); return .handled }
+        .onKeyPress(.rightArrow) { model.moveBed(1); return .handled }
+        .onKeyPress(.upArrow) { model.moveMonth(-1) ? .handled : .ignored }
+        .onKeyPress(.downArrow) { model.moveMonth(1) ? .handled : .ignored }
         .onKeyPress(.space) { model.togglePlay(); return .handled }
         .onAppear {
             focused = true
             WindowSnapshot.runIfRequested()
         }
-        .background {
-            // Month commands until S2 adds the Garden menu.
-            Button("") { _ = moveMonth(-1) }.keyboardShortcut("[", modifiers: .command).hidden()
-            Button("") { _ = moveMonth(1) }.keyboardShortcut("]", modifiers: .command).hidden()
-            Button("") { exporting = true }.keyboardShortcut("e", modifiers: .command).hidden()
-        }
-        .fileExporter(isPresented: $exporting, document: CSVDocument(text: model.garden?.sunHoursCSV() ?? ""),
-                      contentType: .commaSeparatedText, defaultFilename: "sun-hours-\(model.date.year).csv") { _ in }
         .task(id: model.date) { model.sunMap.requestDay(model.date) }
+        .toolbar { SunMapToolbar() }
+        .inspector(isPresented: $model.showInspector) {
+            ScrollView {
+                SunMapInspector()
+                    .padding(16)
+            }
+            .background(Theme.background)
+            .inspectorColumnWidth(min: 300, ideal: 300, max: 320)
+        }
+    }
+}
+
+/// The Sun map's unified toolbar: month, day, the walkthrough and the inspector.
+struct SunMapToolbar: ToolbarContent {
+    @Environment(GardenModel.self) private var model
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            Picker("Month", selection: Binding(get: { model.monthIndex }, set: { i in
+                withAnimation(.easeInOut(duration: 0.35)) { model.monthIndex = i }
+            })) {
+                ForEach(Array((model.garden?.months ?? []).enumerated()), id: \.offset) { i, m in
+                    Text(Theme.shortMonth(m)).tag(i)
+                }
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            .help("Month (⌘[ and ⌘])")
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            DatePicker("Date", selection: Binding(get: { model.date.date }, set: { model.setDate(SunDate($0)) }),
+                       in: range, displayedComponents: .date)
+                .datePickerStyle(.compact)
+                .labelsHidden()
+                .help("Day")
+            Button { model.section = .walk } label: {
+                Label("3D view", systemImage: "cube")
+            }
+            .labelStyle(.titleAndIcon)
+            .help("Open the 3D walkthrough")
+            Button { model.showInspector.toggle() } label: {
+                Label("Inspector", systemImage: "sidebar.trailing")
+            }
+            .help(model.showInspector ? "Hide the inspector (⌥⌘I)" : "Show the inspector (⌥⌘I)")
+        }
     }
 
-    private func moveBed(_ step: Int) -> KeyPress.Result {
-        let ids = model.garden?.bedsInPlanOrder.map(\.id) ?? []
-        guard !ids.isEmpty else { return .ignored }
-        let i = model.selectedBed.flatMap { ids.firstIndex(of: $0) } ?? 0
-        withAnimation(.snappy) { model.selectedBed = ids[(i + step + ids.count) % ids.count] }
-        return .handled
-    }
-
-    private func moveMonth(_ step: Int) -> KeyPress.Result {
-        let count = model.garden?.months.count ?? 0
-        let next = model.monthIndex + step
-        guard next >= 0, next < count else { return .ignored }
-        withAnimation(.easeInOut(duration: 0.35)) { model.monthIndex = next }
-        return .handled
+    /// March 1 to October 31 of the shown year.
+    private var range: ClosedRange<Date> {
+        let y = model.date.year, months = model.garden?.months ?? [3, 10]
+        let first = SunDate(year: y, month: months.first ?? 3, day: 1).date
+        let lastMonth = months.last ?? 10
+        let days = Calendar.current.range(of: .day, in: .month, for: SunDate(year: y, month: lastMonth, day: 1).date)?.count ?? 31
+        return first...SunDate(year: y, month: lastMonth, day: days).date
     }
 }
 
@@ -132,58 +154,21 @@ struct SunMapHeader: View {
     @Environment(GardenModel.self) private var model
 
     var body: some View {
-        @Bindable var model = model
-        HStack(alignment: .bottom, spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                if let site = model.site {
-                    Text(SunFormat.place(site))
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(Theme.ink2)
-                }
-                Text("Sun map")
-                    .font(.system(size: 30, weight: .bold))
-                    .tracking(-0.4)
-                    .foregroundStyle(Theme.ink)
-                Text("Direct sun per bed, from your LiDAR scan")
-                    .font(.system(size: 14))
+        VStack(alignment: .leading, spacing: 4) {
+            if let site = model.site {
+                Text(SunFormat.place(site))
+                    .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(Theme.ink2)
             }
-            Spacer(minLength: 16)
-            Picker("Month", selection: Binding(get: { model.monthIndex }, set: { i in
-                withAnimation(.easeInOut(duration: 0.35)) { model.monthIndex = i }
-            })) {
-                ForEach(Array((model.garden?.months ?? []).enumerated()), id: \.offset) { i, m in
-                    Text(Theme.shortMonth(m)).tag(i)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            DatePicker("Date", selection: Binding(get: { model.date.date }, set: { model.setDate(SunDate($0)) }),
-                       in: range, displayedComponents: .date)
-                .datePickerStyle(.compact)
-                .labelsHidden()
-                .fixedSize()
-            Button { model.section = .walk } label: {
-                Label("3D view", systemImage: "cube.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .padding(.horizontal, 14)
-                    .frame(height: 30)
-                    .foregroundStyle(Theme.background)
-                    .background(Theme.ink, in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .help("Open the walkthrough")
+            Text("Sun map")
+                .font(.system(size: 30, weight: .bold))
+                .tracking(-0.4)
+                .foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text("Direct sun per bed, from your LiDAR scan")
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.ink2)
         }
-    }
-
-    /// March 1 to October 31 of the shown year.
-    private var range: ClosedRange<Date> {
-        let y = model.date.year, months = model.garden?.months ?? [3, 10]
-        let first = SunDate(year: y, month: months.first ?? 3, day: 1).date
-        let lastMonth = months.last ?? 10
-        let days = Calendar.current.range(of: .day, in: .month, for: SunDate(year: y, month: lastMonth, day: 1).date)?.count ?? 31
-        return first...SunDate(year: y, month: lastMonth, day: days).date
     }
 }
 
@@ -195,7 +180,7 @@ struct SunTiles: View {
     var body: some View {
         let hours = model.sunHoursByBed
         let sunniest = SunRanking.sunniest(hours), shadiest = SunRanking.shadiest(hours)
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 180), spacing: 16), count: 4), spacing: 16) {
+        let tiles = Group {
             SunTile(title: "Beds in full sun", symbol: "sun.max.fill", tint: Theme.sun,
                     value: "\(SunRanking.fullSunCount(hours))", unit: "/ \(hours.count)",
                     caption: "\(Int(SunScale.fullSunHours))+ hours of direct sun")
@@ -206,6 +191,11 @@ struct SunTiles: View {
                         value: SunFormat.hours(day.length), unit: "h",
                         caption: "↑ \(SunFormat.clock(day.sunrise)) · ↓ \(SunFormat.clock(day.sunset))")
             }
+        }
+        // Four across, or two by two when the inspector and sidebar leave too little room.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) { tiles.frame(minWidth: 175) }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 16) { tiles }
         }
     }
 
@@ -305,17 +295,18 @@ struct SunPlanCard: View {
 /// The beds over their surroundings and the sun field, in the bed frame.
 struct SunPlan: View {
     @Environment(GardenModel.self) private var model
+    @AppStorage(AppSettings.unitsKey) private var units = LengthUnit.feet
     private let bounds = SunMapModel.planBounds
     private let inset: CGFloat = 8
 
     var body: some View {
         let moment = model.sunMode == .atTime ? model.sunMap.moment(model.date, clock: model.clock) : nil
-        let day = model.sunMap.day(model.date)
+        let dayField = model.sunMap.field(model.date)
         GeometryReader { geo in
             let frame = GardenMap<EmptyView>.Frame(bounds: bounds, size: geo.size, inset: inset)
             ZStack(alignment: .topLeading) {
                 surroundings(frame)
-                fieldLayer(frame, field: model.sunMode == .atTime ? moment?.field : day?.field, atTime: model.sunMode == .atTime)
+                fieldLayer(frame, field: model.sunMode == .atTime ? moment.map { HeatField($0.field) } : dayField, atTime: model.sunMode == .atTime)
                     .animation(.easeInOut(duration: 0.35), value: model.date)
                 labels(frame)
                 GardenMap(beds: model.beds, selected: model.selectedBed, inset: inset, bounds: bounds,
@@ -408,7 +399,7 @@ struct SunPlan: View {
                 let u = min(max((p.minU + p.maxU) / 2, bounds.minU + 2), bounds.maxU - 2)
                 let v = solid ? (p.minV + p.maxV) / 2 : min(max(p.maxV, bounds.minV + 0.6), bounds.maxV - 0.6)
                 let pt = frame.point(u: u, v: v)
-                Text(solid && p.maxU - p.minU < 6 ? p.group.name : "\(p.group.name) · \(Int((p.group.top * 3.28084).rounded())) ft")
+                Text(solid && p.maxU - p.minU < 6 ? p.group.name : "\(p.group.name) · \(units.format(metres: p.group.top))")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(Theme.ink2)
                     .lineLimit(1)
@@ -419,7 +410,7 @@ struct SunPlan: View {
         .accessibilityHidden(true)
     }
 
-    private func fieldLayer(_ frame: GardenMap<EmptyView>.Frame, field: SunField?, atTime: Bool) -> some View {
+    private func fieldLayer(_ frame: GardenMap<EmptyView>.Frame, field: HeatField?, atTime: Bool) -> some View {
         Canvas { ctx, _ in
             guard let field else { return }
             let cell = field.res * frame.scale
@@ -604,7 +595,6 @@ struct SunPlanLegend: View {
 
 struct SeasonGridCard: View {
     @Environment(GardenModel.self) private var model
-    @Binding var exporting: Bool
 
     var body: some View {
         let beds = model.garden?.bedsInPlanOrder ?? []
@@ -618,7 +608,7 @@ struct SeasonGridCard: View {
                         .font(.system(size: 13)).foregroundStyle(Theme.ink2)
                 }
                 Spacer()
-                Button { exporting = true } label: { Label("Export CSV", systemImage: "square.and.arrow.down") }
+                Button { model.isExportingSunHours = true } label: { Label("Export CSV", systemImage: "square.and.arrow.down") }
                     .help("Save every bed's monthly hours as a CSV file (⌘E)")
             }
             Grid(horizontalSpacing: 6, verticalSpacing: 6) {
