@@ -182,6 +182,8 @@ In priority order; stop wherever time runs out.
 5. **Year-long shadow sweep:** same time of day, date scrubbed across the year.
 6. **Export:** render the day simulation to a movie file for slides as a backup.
 
+*Status 2026-11-16:* all six built in the Mac app (Walkthrough menu, ⌥⌘P/G/L/Y/K/E); 61 tests pass. Window captures of the 3D scene come out blank, so only overlays were checked there; the exported movie frames show the scene. See docs/agents/STATUS.md.
+
 ### Phase 6 — iPhone
 - Same `GardenKit`; `TabView` with Plan, Sun, Plants, Walk per the five iPhone boards.
 - Reuse the RealityKit scene; touch orbit; timeline in a bottom sheet.

@@ -141,3 +141,20 @@ Source: the original Polycam export `scan/original/11_5_2026.glb` (36 MB, gitign
 - The packager prints harmless "Failed to resolve reference @0/scan_N.jpg@" warnings; the USDZ contains and resolves all seven textures.
 - The 7200 px image decodes to about 90 MB in memory when the underlay is on. Not profiled.
 - Not wired into the 3D view (as asked). The USDZ was not viewed visually, only loaded and measured.
+
+## Mac app Phase 5 — presentation extras (2026-11-16)
+
+All six items built on `mac-app`: 5b18472 (present mode), bc7f10a (GardenKit what-if by month), 73a9c91 (tour, season time-lapse, year sweep, what-if; Walkthrough menu), eaa3cdd (day movie). `swift test`: 61 tests pass. Screens in `docs/agents/screens/phase5/`.
+
+- **Present** ⌥⌘P: full screen, sidebar and toolbar hidden, 84 pt clock, ← → step the six presets, space plays, Esc leaves. **Tour** ⌥⌘G: four stops from the data (overview, sunniest, shadiest, sunniest tall-crop bed with the north-west shadow share computed from the sun path); space or → advances. **Season time-lapse** ⌥⌘L: March to October in 16 s, bed hours blend between stored months, crops swap by season. **Year sweep** ⌥⌘Y: same clock time, January 1 to December 31 in 24 s. **What-if** ⌥⌘K: a 6 ft block in the selected bed (default A3), labels and soil colours show the neighbours' reduced hours; ← → moves it. **Export Day Movie…** ⌥⌘E: sunrise to sunset, 12 s, 1280×720 H.264 .mov, from the current camera with the layers and crops on screen and a date/clock pill; `Garden --walk-movie <file>` renders June 21 headless (about 8 s).
+- **Reduce Motion:** lapse and sweep do not auto-play; when played they step every 1.5 s, and camera moves cut instead of flying.
+
+### Deviations
+
+- **cropshade.json is keyed by month (6 = June 15, 8 = August 15), not crop height.** Every entry is a 6 ft crop filling the bed. The what-if uses June figures (August when the walkthrough month is August or later); other months have no data. **Pre-existing bug, not fixed:** `PlantsView` shadeNote and the manifest read those keys as heights in feet.
+- Crops per season come from `Garden.cropHeights(season:)`: tallest placed plant, else the bed's own (summer) height class. Beds with crop "None" or resting are now bare in the normal view too.
+- Items 2–5 went into one commit (they share the feature state and key handling).
+- What-if is ⌥⌘K because ⌥⌘H is the system's Hide Others.
+- In snapshot runs present mode stays windowed (no full-screen transition).
+- **Window captures show the RealityKit scene blank** (sky gradient only) for present, tour, lapse, sweep and what-if; their SwiftUI overlays, captions, labels and hours were checked, the 3D content in those screens was **not** verified. The what-if capture also has a black sidebar (cacheDisplay fallback). The movie's offscreen RealityRenderer frames do show the scene (`movie-0654.png`, `movie-1308.png`: beds coloured by June hours, crops, tree shadows moving), so the scene, crops and soil colours render, but the live window's lapse, sweep and what-if block were not seen in 3D.
+- The movie background is a flat sky colour (midpoint of the window's gradient) rather than a gradient. The export panel (NSSavePanel) and progress badge were built but not exercised by hand; only the headless path was run.
