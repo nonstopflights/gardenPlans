@@ -56,6 +56,8 @@ struct PlanSurroundingLabels: View {
     let frame: GardenMap<EmptyView>.Frame
     let bounds: PlanBounds
     let units: LengthUnit
+    /// Draws each label on a small card plate, for legibility over the scan image.
+    var plated = false
 
     var body: some View {
         GeometryReader { geo in
@@ -69,6 +71,7 @@ struct PlanSurroundingLabels: View {
                     .foregroundStyle(Theme.ink2)
                     .lineLimit(1)
                     .fixedSize()
+                    .labelPlate(plated)
                     .position(x: min(max(pt.x, 70), geo.size.width - 70), y: pt.y)
             }
         }
@@ -91,5 +94,17 @@ struct PlanNorthArrow: View {
         .overlay(Circle().stroke(Theme.line))
         .accessibilityElement()
         .accessibilityLabel("North is \(Int(up)) degrees left of up")
+    }
+}
+
+extension View {
+    /// A small rounded card behind a map label, so it stays readable over the scan.
+    @ViewBuilder func labelPlate(_ on: Bool) -> some View {
+        if on {
+            self.padding(.horizontal, 5).padding(.vertical, 1.5)
+                .background(Theme.card.opacity(0.88), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+        } else {
+            self
+        }
     }
 }

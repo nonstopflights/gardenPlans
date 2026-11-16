@@ -93,7 +93,7 @@ struct GardenPlanDrawing: View {
                     .opacity(scan == nil ? 1 : 0.45)
                 siteLayer(frame)
                 if showDimensions { dimensionLayer(frame) }
-                PlanSurroundingLabels(footprints: model.sunMap.footprints, frame: frame, bounds: bounds, units: units)
+                PlanSurroundingLabels(footprints: model.sunMap.footprints, frame: frame, bounds: bounds, units: units, plated: scan != nil)
                 siteLabels(frame)
                 GardenMap(beds: model.beds, selected: model.selectedBed, inset: inset, bounds: bounds,
                           fill: { _ in scan == nil ? Theme.soil.opacity(0.32) : Theme.card.opacity(0.7) },
@@ -223,6 +223,7 @@ struct GardenPlanDrawing: View {
                     .italic(l.context)
                     .foregroundStyle(l.context ? Theme.ink3 : Theme.ink2)
                     .fixedSize()
+                    .labelPlate(scan != nil)
                     .position(frame.point(u: l.u, v: l.v))
             }
         }
