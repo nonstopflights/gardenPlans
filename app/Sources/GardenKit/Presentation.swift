@@ -59,7 +59,7 @@ public struct CropWhatIf: Sendable, Equatable {
         public var loss: Double { before - after }
     }
 
-    public static let cropFeet = 6
+    public static let cropFeet = CropShade.cropFeet
 
     public let bed: String
     public let month: Int
@@ -77,17 +77,37 @@ public struct CropWhatIf: Sendable, Equatable {
 }
 
 extension CropShade {
-    /// Months cropshade.json covers (its top-level keys).
-    public var months: [Int] { heights }
-
     /// Put a 6 ft crop in `bed`: each neighbour loses its cropshade.json hours for `month`,
     /// never going below zero. `hours` are the beds' stored hours for that month.
     public func whatIf(cropIn bed: String, month: Int = 6, hours: [String: Double]) -> CropWhatIf {
-        let changes = losses(cropIn: bed, feet: month).compactMap { loss -> CropWhatIf.Change? in
+        let changes = losses(cropIn: bed, month: month).compactMap { loss -> CropWhatIf.Change? in
             guard loss.bed != bed, loss.hours > 0, let before = hours[loss.bed] else { return nil }
             return .init(bed: loss.bed, before: before, after: max(0, before - loss.hours))
         }
         return CropWhatIf(bed: bed, month: month, changes: changes.sorted { $0.loss > $1.loss })
+    }
+}
+
+/// The Plants screen's shade note for a tall plant in `bed`, from cropshade.json's months.
+public enum CropShadeNote {
+    static let monthNames = [6: "June", 8: "August"]
+
+    public static func text(bed: String, shade: CropShade) -> String? {
+        let worst = shade.worst(cropIn: bed)
+        guard !worst.isEmpty else { return nil }
+        let name = { (m: Int) in monthNames[m] ?? Calendar(identifier: .gregorian).monthSymbols[m - 1] }
+        let hit = worst.filter { $0.bed != nil }
+        guard !hit.isEmpty else {
+            return "As a \(CropShade.cropFeet) ft crop here it casts no shade worth noting on its neighbours."
+        }
+        let first = hit[0]
+        var text = String(format: "As a %d ft crop here it costs bed %@ %.1f h of sun a day in %@",
+                          CropShade.cropFeet, first.bed!, first.hours, name(first.month))
+        for w in hit.dropFirst() {
+            let who = w.bed == first.bed ? "" : "bed \(w.bed!) "
+            text += String(format: " and %@%.1f h in %@", who, w.hours, name(w.month))
+        }
+        return text + "."
     }
 }
 

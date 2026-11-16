@@ -196,23 +196,39 @@ public struct SunByTimeOfDay: Codable, Sendable, Equatable {
     }
 }
 
-/// cropshade.json: hours of June sun a tall crop in one bed takes from each neighbour.
+/// cropshade.json: hours of sun a 6 ft crop (top 7.5 ft above the ground) filling one bed takes
+/// from each neighbour. Keyed by *month* (6 = June 15, 8 = August 15; scripts/sun/cropshade.js),
+/// not by crop height.
 public struct CropShade: Sendable, Equatable {
-    /// heightFeet → bed holding the crop → neighbour → hours lost per day.
+    /// The crop every entry describes.
+    public static let cropFeet = 6
+
+    /// month → bed holding the crop → neighbour → hours lost per day.
     public let table: [Int: [String: [String: Double]]]
 
-    public var heights: [Int] { table.keys.sorted() }
+    /// Months the file covers (its top-level keys), in order.
+    public var months: [Int] { table.keys.sorted() }
 
-    /// Neighbours shaded by a crop of `feet` in `bed`, worst first.
-    public func losses(cropIn bed: String, feet: Int) -> [(bed: String, hours: Double)] {
-        (table[feet]?[bed] ?? [:])
+    /// Neighbours shaded by a 6 ft crop in `bed` in `month`, worst first.
+    public func losses(cropIn bed: String, month: Int) -> [(bed: String, hours: Double)] {
+        (table[month]?[bed] ?? [:])
             .map { (bed: $0.key, hours: $0.value) }
-            .sorted { $0.hours > $1.hours }
+            .sorted { $0.hours > $1.hours || ($0.hours == $1.hours && $0.bed < $1.bed) }
     }
 
-    /// Hours `bed` loses when crops of `feet` stand in the given beds.
-    public func loss(to bed: String, from cropBeds: some Sequence<String>, feet: Int) -> Double {
-        cropBeds.reduce(0) { $0 + (table[feet]?[$1]?[bed] ?? 0) }
+    /// Hours `bed` loses in `month` when 6 ft crops stand in the given beds.
+    public func loss(to bed: String, from cropBeds: some Sequence<String>, month: Int) -> Double {
+        cropBeds.reduce(0) { $0 + (table[month]?[$1]?[bed] ?? 0) }
+    }
+
+    /// The neighbour a 6 ft crop in `bed` shades most in each covered month (nil for a month
+    /// where no neighbour loses `atLeast` hours).
+    public func worst(cropIn bed: String, atLeast: Double = 0.1) -> [(month: Int, bed: String?, hours: Double)] {
+        months.map { m in
+            guard let w = losses(cropIn: bed, month: m).first(where: { $0.bed != bed }), w.hours >= atLeast
+            else { return (m, nil, 0) }
+            return (m, w.bed, w.hours)
+        }
     }
 }
 
@@ -221,11 +237,11 @@ extension CropShade: Decodable {
         let raw = try decoder.singleValueContainer().decode([String: [String: [String: Double]]].self)
         var table: [Int: [String: [String: Double]]] = [:]
         for (key, value) in raw {
-            guard let feet = Int(key) else {
+            guard let month = Int(key), (1...12).contains(month) else {
                 throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
-                                                        debugDescription: "Height key \(key) is not a number"))
+                                                        debugDescription: "Month key \(key) is not 1–12"))
             }
-            table[feet] = value
+            table[month] = value
         }
         self.table = table
     }

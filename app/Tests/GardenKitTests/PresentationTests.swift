@@ -55,6 +55,23 @@ import Testing
 
     // MARK: What-if
 
+    @Test func cropShadeIsKeyedByMonthNotHeight() throws {
+        let garden = try GardenStore().load()
+        let shade = garden.cropShade
+        #expect(shade.months == [6, 8])
+        // June 15: a 6 ft crop in A3 takes most from B2 (1.72 h); August 15: still B2 (1.73 h).
+        let worst = shade.worst(cropIn: "A3")
+        #expect(worst.map(\.month) == [6, 8])
+        #expect(worst[0].bed == "B2" && abs(worst[0].hours - 1.72) < 0.001)
+        #expect(worst[1].bed == "B2" && abs(worst[1].hours - 1.73) < 0.001)
+        #expect(CropShadeNote.text(bed: "A3", shade: shade)
+                == "As a 6 ft crop here it costs bed B2 1.7 h of sun a day in June and 1.7 h in August.")
+        #expect(CropShadeNote.text(bed: "B1", shade: shade)
+                == "As a 6 ft crop here it casts no shade worth noting on its neighbours.")
+        // A key outside 1–12 is a height, not a month: refuse it.
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(CropShade.self, from: Data(#"{"14":{}}"#.utf8)) }
+    }
+
     @Test func whatIfUsesCropShadeHours() throws {
         let june = garden.hours(month: 6)
         let w = garden.cropShade.whatIf(cropIn: "A3", month: 6, hours: june)

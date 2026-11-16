@@ -12,7 +12,7 @@ walkthrough with a live day simulation. Local only: no account, no server, no ne
   - `data/beds.json` — 13 beds: `id, u, v, L, W` in the bed-aligned frame (u → SE, v → NE, metres).
   - `data/bed_results.json` — per bed: `monthly` (8 values, Mar–Oct, sun hours/day) and seasonal summaries.
   - `data/direction.json` — per bed, per month 3–10: sun hours split by time of day.
-  - `data/cropshade.json` — hours a 6 ft / 8 ft crop in one bed takes from its neighbours.
+  - `data/cropshade.json` — hours a 6 ft crop in one bed takes from its neighbours on June 15 and August 15 (keyed by month).
   - `data/dsm.json` — 0.5 m height model (trees, house, shed) plus latitude/longitude.
   - `data/terrain.json` — walkthrough terrain, 99 shadow casters, bed footprints.
   - `site/sun.js` — NOAA solar position, US Eastern DST, ray-marched shadows (checked against pvlib).

@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "cropshade.schema.json",
   "title": "Crop shading",
-  "description": "Keyed by crop height in feet (\"6\", \"8\"), then by the bed the tall crop stands in, then by each neighbouring bed: June sun hours per day that neighbour loses.",
+  "description": "Keyed by month (\"6\" = June 15, \"8\" = August 15; scripts/sun/cropshade.js), then by the bed a 6 ft crop (top 7.5 ft above the ground) fills, then by each neighbouring bed: sun hours per day that neighbour loses.",
   "type": "object",
-  "propertyNames": { "pattern": "^[0-9]+$" },
+  "propertyNames": { "pattern": "^([1-9]|1[0-2])$" },
   "additionalProperties": {
     "type": "object",
     "additionalProperties": {

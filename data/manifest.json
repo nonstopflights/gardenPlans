@@ -40,7 +40,7 @@
       "schema": "schema/cropshade.schema.json",
       "bytes": 773,
       "sha256": "a907e48e5bbdcb283fefee822f59a6221d8e386722a918c6633b4b0f6b448a1a",
-      "description": "June sun a 6 ft or 8 ft crop in one bed takes from its neighbours."
+      "description": "Sun a 6 ft crop in one bed takes from its neighbours on June 15 and August 15."
     },
     {
       "id": "terrain",

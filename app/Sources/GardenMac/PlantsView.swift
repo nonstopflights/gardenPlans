@@ -463,19 +463,9 @@ struct BedPlacementCard: View {
         }
     }
 
-    /// How much sun the selected plant's height takes from its worst-hit neighbour.
+    /// cropshade.json describes a 6 ft crop (keyed by month), so only tall plants get a note.
     private func shadeNote(plant: Plant?, bed: String, shade: CropShade) -> String? {
-        guard let plant, let height = plant.height else { return nil }
-        let feet = shade.heights
-        guard !feet.isEmpty else { return nil }
-        let ft = switch height {
-        case .short: feet.first!
-        case .medium: feet[feet.count / 2]
-        case .tall: feet.last!
-        }
-        guard let worst = shade.losses(cropIn: bed, feet: ft).first, worst.hours >= 0.1 else {
-            return "At about \(ft) ft, \(plant.displayName.lowercased()) casts no shade worth noting on its neighbours."
-        }
-        return String(format: "At about %d ft it costs bed %@ %.1f h of sun a day.", ft, worst.bed, worst.hours)
+        guard let plant, plant.height == .tall else { return nil }
+        return CropShadeNote.text(bed: bed, shade: shade)
     }
 }

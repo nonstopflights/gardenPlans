@@ -22,7 +22,7 @@ FILES = [
     ("beds", "beds.json", "Bed centres and sizes in the bed-aligned frame."),
     ("sunHours", "bed_results.json", "Sun hours per day by bed: monthly and by season."),
     ("sunByTimeOfDay", "direction.json", "Sun hours by bed and month, split by time of day."),
-    ("cropShade", "cropshade.json", "June sun a 6 ft or 8 ft crop in one bed takes from its neighbours."),
+    ("cropShade", "cropshade.json", "Sun a 6 ft crop in one bed takes from its neighbours on June 15 and August 15."),
     ("terrain", "terrain.json", "Ground grid and shadow casters for the 3D walkthrough."),
     ("heightModel", "dsm.json", "Heights of trees and buildings that shade the garden."),
     ("planting", "planting.json", "What grows in each bed in spring, summer and fall, and its height class."),

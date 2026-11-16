@@ -41,11 +41,11 @@ import Testing
     }
 
     @Test func cropShade() {
-        #expect(garden.cropShade.heights == [6, 8])
-        let worst = garden.cropShade.losses(cropIn: "A3", feet: 6).first
+        #expect(garden.cropShade.months == [6, 8])
+        let worst = garden.cropShade.losses(cropIn: "A3", month: 6).first
         #expect(worst?.bed == "B2")
         #expect(worst?.hours == 1.72)
-        #expect(garden.cropShade.loss(to: "B2", from: ["A3"], feet: 6) == 1.72)
+        #expect(garden.cropShade.loss(to: "B2", from: ["A3"], month: 6) == 1.72)
     }
 
     @Test func planting() throws {
