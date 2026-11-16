@@ -61,8 +61,7 @@ enum WalkSnapshot {
         let scene = WalkScene(terrain: terrain, uBearing: site.bedFrame.uBearingDegrees)
         print("scene built in \(ContinuousClock.now - built)")
         a4Check(terrain: terrain, site: site, frame: scene.frame)
-        let planting = try store.planting()
-        scene.showPlants(planting.beds, season: .summer)
+        scene.showPlants(heights: try store.load().cropHeights(season: .summer))
         scene.applySoil { _ in 0x5A4230 }
         scene.applySelection("A4")
 

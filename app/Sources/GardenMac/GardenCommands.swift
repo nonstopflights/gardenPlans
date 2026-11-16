@@ -51,11 +51,29 @@ struct GardenCommands: Commands {
                 model.presenting.toggle()
             }
             .keyboardShortcut("p", modifiers: [.command, .option])
+            Divider()
+            Button("Guided Tour") { model.requestWalk(.tour) }
+                .keyboardShortcut("g", modifiers: [.command, .option])
+            Button("Season Time-Lapse") { model.requestWalk(.seasonLapse) }
+                .keyboardShortcut("l", modifiers: [.command, .option])
+            Button("Year Shadow Sweep") { model.requestWalk(.yearSweep) }
+                .keyboardShortcut("y", modifiers: [.command, .option])
+            Button("Crop-Shade What-If") { model.requestWalk(.whatIf) }
+                .keyboardShortcut("k", modifiers: [.command, .option])
+            Divider()
+            Button("Export Day Movie…") { model.requestWalk(.exportMovie) }
+                .keyboardShortcut("e", modifiers: [.command, .option])
         }
     }
 }
 
 extension GardenModel {
+    /// Open the walkthrough and hand it a command (it starts, or ends when already running).
+    func requestWalk(_ request: WalkRequest) {
+        section = .walk
+        walkRequest = request
+    }
+
     /// Select the next or previous bed in plan order, wrapping around.
     func moveBed(_ step: Int) {
         let ids = garden?.bedsInPlanOrder.map(\.id) ?? []

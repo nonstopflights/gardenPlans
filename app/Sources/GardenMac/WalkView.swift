@@ -18,6 +18,18 @@ final class WalkState {
     var goal: Orbit?
     var shot: Shot? = .overview
     var fps: Double = 0
+    /// The Phase 5 feature running, if any (guided tour, season time-lapse, year sweep, what-if).
+    var feature: WalkFeature?
+    var tourStops: [GuidedTour.Stop] = []
+    var tourIndex = 0
+    /// Season time-lapse progress, March (0) to October (1).
+    var lapse = 0.0
+    /// Year sweep progress, January 1 (0) to December 31 (1).
+    var sweep = 0.0
+    /// Reduce Motion: no camera easing, and playing jumps a step at a time.
+    @ObservationIgnored var reduceMotion = false
+    @ObservationIgnored var stepTimer = 0.0
+    @ObservationIgnored var heightCache: [GardenSeason: [String: HeightClass]] = [:]
 
     @ObservationIgnored var dragStart: Orbit?
     @ObservationIgnored var hovering = false
@@ -52,10 +64,35 @@ final class WalkState {
     }
 
     /// One frame: play the clock, ease the camera, count frames.
-    func tick(_ dt: Double, day: SunEngine.Day) {
+    func tick(_ dt: Double, day: SunEngine.Day, months: [Int]) {
         if playing {
-            hours += dt * day.length / Self.dayDuration
-            if hours > day.sunset - 0.02 { hours = day.sunrise + 0.02 }
+            switch feature {
+            case .lapse:
+                let lapse = SeasonLapse(months: months)
+                if reduceMotion {
+                    stepEvery(dt, 1.5) { self.lapse = lapse.stepped(from: self.lapse, by: 1) }
+                } else {
+                    self.lapse = min(self.lapse + dt / Self.lapseDuration, 1)
+                }
+                if self.lapse >= 1 { playing = false }
+                showLapseMonth(lapse)
+            case .sweep:
+                if reduceMotion {
+                    stepEvery(dt, 1.5) { self.sweep = Self.sweepStep(self.sweep, by: 1, year: self.ymd.0) }
+                } else {
+                    sweep += dt / Self.sweepDuration
+                }
+                if sweep > 1 { sweep = 0 }
+                showSweepDay()
+            case .tour, .whatIf, nil:
+                if reduceMotion {
+                    stepEvery(dt, 1.5) { self.hours = min(self.hours + 1, day.sunset - 0.02) }
+                    if hours >= day.sunset - 0.02 { playing = false }
+                } else {
+                    hours += dt * day.length / Self.dayDuration
+                    if hours > day.sunset - 0.02 { hours = day.sunrise + 0.02 }
+                }
+            }
         }
         if let goal {
             let next = orbit.moved(toward: goal, by: Float(1 - exp(-dt * 4.5)))
@@ -69,8 +106,55 @@ final class WalkState {
     }
 
     func go(_ shot: Shot, frame: WalkFrame) {
+        go(to: shot.orbit(frame))
         self.shot = shot
-        goal = shot.orbit(frame)
+    }
+
+    /// Move the camera: eased, or a cut under Reduce Motion.
+    func go(to orbit: Orbit) {
+        shot = nil
+        if reduceMotion { self.orbit = orbit; goal = nil } else { goal = orbit }
+    }
+
+    static let lapseDuration = 16.0
+    static let sweepDuration = 24.0
+
+    private func stepEvery(_ dt: Double, _ seconds: Double, _ step: () -> Void) {
+        stepTimer += dt
+        if stepTimer >= seconds { stepTimer = 0; step() }
+    }
+
+    func setDay(month: Int, day: Int) {
+        let (y, m, d) = ymd
+        guard m != month || d != day,
+              let date = Calendar.current.date(from: DateComponents(year: y, month: month, day: day)) else { return }
+        self.date = date
+    }
+
+    /// The lapse shows each month on its 21st, so the sun and shadows follow the beds.
+    func showLapseMonth(_ lapse: SeasonLapse) { setDay(month: lapse.month(at: self.lapse), day: 21) }
+
+    func showSweepDay() {
+        let d = YearSweep.date(progress: sweep, year: ymd.0)
+        setDay(month: d.month, day: d.day)
+    }
+
+    /// The 21st of the next or previous month.
+    static func sweepStep(_ progress: Double, by step: Int, year: Int) -> Double {
+        let d = YearSweep.date(progress: progress, year: year)
+        var m = d.month + step
+        if step > 0, d.day < 21 { m -= 1 }
+        if step < 0, d.day > 21 { m += 1 }
+        m = min(max(m, 1), 12)
+        return YearSweep.progress(year: year, month: m, day: 21)
+    }
+
+    func heights(_ garden: Garden?, season: GardenSeason?) -> [String: HeightClass] {
+        guard let garden, let season else { return [:] }
+        if let h = heightCache[season] { return h }
+        let h = garden.cropHeights(season: season)
+        heightCache[season] = h
+        return h
     }
 }
 
@@ -126,7 +210,7 @@ struct WalkStage: View {
     var sun: SunEngine.Position { state.sun(site) }
     var day: SunEngine.Day { state.day(site) }
     /// Month for the sun-hours layer: the picked date's month, held to March–October.
-    private var layerMonth: Int { min(max(state.ymd.1, 3), 10) }
+    var layerMonth: Int { min(max(state.ymd.1, 3), 10) }
 
     var body: some View {
         GeometryReader { geo in
@@ -142,14 +226,17 @@ struct WalkStage: View {
                         if case .active = phase { state.hovering = true } else { state.hovering = false }
                     }
                 if state.labels { labels(size: geo.size).allowsHitTesting(false) }
-                if model.presenting {
-                    presentOverlay
-                } else {
+                if model.presenting { presentOverlay }
+                if state.feature != nil {
+                    featureLayer
+                } else if !model.presenting {
                     chrome
                 }
             }
         }
-        .onAppear { installMonitors(); launchMode() }
+        .onAppear { state.reduceMotion = reduceMotion; installMonitors(); launchMode(); handle(model.walkRequest) }
+        .onChange(of: reduceMotion) { _, on in state.reduceMotion = on }
+        .onChange(of: model.walkRequest) { _, r in handle(r) }
         .onDisappear { removeMonitors() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("3D walkthrough of the garden")
@@ -173,15 +260,16 @@ struct WalkStage: View {
 
     /// Push the current state into the scene. Cheap when nothing changed.
     private func frame(_ dt: Double) {
-        state.tick(dt, day: day)
+        state.tick(dt, day: day, months: model.garden?.months ?? [])
         scene.applySun(sun)
         scene.applyCamera(state.orbit)
         scene.applyShadows(state.shadows)
         scene.applySelection(model.selectedBed)
-        if let plans = model.planting?.beds { scene.showPlants(plans, season: model.season) }
-        let month = layerMonth, layer = state.sunLayer, garden = model.garden
+        scene.showPlants(heights: state.heights(model.garden, season: plantSeason))
+        scene.applyWhatIf(bed: state.feature == .whatIf ? whatIfBed : nil)
+        let layer = state.sunLayer, hours = bedHours()
         scene.applySoil { id in
-            guard layer, let h = garden?.hours(id, month: month) else { return 0x5A4230 }
+            guard layer, let h = hours[id] else { return 0x5A4230 }
             return Theme.sunHex(h)
         }
     }
@@ -232,10 +320,23 @@ struct WalkStage: View {
             guard model.section == .walk, event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
                   !(NSApp.keyWindow?.firstResponder is NSText) else { return event }
             switch event.keyCode {
-            case 49: togglePlay(); return nil // space
-            case 53 where model.presenting: endPresenting(); return nil // esc
-            case 123 where model.presenting: stepPreset(-1); return nil // ←
-            case 124 where model.presenting: stepPreset(1); return nil // →
+            case 49: // space
+                if state.feature == .tour { stepTour(1) } else { togglePlay() }
+                return nil
+            case 53 where state.feature != nil: endFeature(); return nil // esc
+            case 53 where model.presenting: endPresenting(); return nil
+            case 123, 124: // ← →
+                let step = event.keyCode == 124 ? 1 : -1
+                switch state.feature {
+                case .tour: stepTour(step)
+                case .lapse: stepLapse(step)
+                case .sweep: stepSweep(step)
+                case .whatIf: model.moveBed(step)
+                case nil:
+                    guard model.presenting else { return event }
+                    stepPreset(step)
+                }
+                return nil
             default: return event
             }
         }
@@ -251,13 +352,13 @@ struct WalkStage: View {
     // MARK: Labels
 
     private func labels(size: CGSize) -> some View {
-        let orbit = state.orbit
+        let orbit = state.orbit, shown = bedHours()
         return ZStack(alignment: .topLeading) {
             ForEach(model.beds) { bed in
                 if let p = scene.beds[bed.id]?.labelPoint,
                    let pt = orbit.project(p, size: size, fovDegrees: WalkScene.fov),
                    (0...size.width).contains(pt.x), (0...size.height).contains(pt.y) {
-                    let hours = model.garden?.hours(bed.id, month: layerMonth) ?? 0
+                    let hours = shown[bed.id] ?? 0
                     let selected = bed.id == model.selectedBed
                     HStack(spacing: 5) {
                         Text(bed.id).font(.system(size: 12, weight: .bold, design: .rounded))

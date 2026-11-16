@@ -341,9 +341,10 @@ final class WalkScene {
                              labelPoint: group.position + [0, fh + 0.9, 0])
     }
 
-    /// Plants for the season: caged tomatoes on tall beds, bushes on medium, low rows on short.
-    func showPlants(_ plans: [SeasonPlan.BedPlan], season: GardenSeason) {
-        let key = season.rawValue + plans.map { "\($0.id)\($0.height)\($0[season].resting)" }.joined()
+    /// Plants standing in each bed (from `Garden.cropHeights(season:)`): caged tomatoes on
+    /// tall beds, bushes on medium, low rows on short; beds left out are bare.
+    func showPlants(heights: [String: HeightClass]) {
+        let key = heights.sorted { $0.key < $1.key }.map { "\($0.key)\($0.value)" }.joined(separator: ",")
         guard key != appliedPlants else { return }
         appliedPlants = key
         let leaf = [material(0x3F6B3A), material(0x47763F), material(0x5E8C46)]
@@ -352,10 +353,11 @@ final class WalkScene {
         let blob = MeshResource.generateSphere(radius: 1)
         for (id, node) in beds {
             node.plants.children.removeAll()
-            guard let plan = plans.first(where: { $0.id == id }), !plan[season].resting else { continue }
+            beds[id]?.labelPoint = node.group.position + [0, Self.frameHeight + 0.9, 0]
+            guard let height = heights[id] else { continue }
             let w = Float(node.base.W ?? node.base.d ?? 1), l = Float(node.base.L ?? node.base.d ?? 1)
             var label: Float = 0.9
-            switch plan.height {
+            switch height {
             case .tall:
                 // Three caged plants along the north-west side (local −x), so shade falls on the path.
                 let x = -(w / 2 - 0.32)
@@ -407,6 +409,43 @@ final class WalkScene {
             }
             beds[id]?.labelPoint = node.group.position + [0, Self.frameHeight + label, 0]
         }
+    }
+
+    // MARK: What-if crop
+
+    private var appliedWhatIf: String??
+    private var whatIfCrop: Entity?
+
+    /// A 6 ft crop filling one bed (Phase 5 what-if), or none. Hides that bed's own plants.
+    func applyWhatIf(bed id: String?) {
+        guard appliedWhatIf != .some(id) else { return }
+        if case .some(.some(let old)) = appliedWhatIf { beds[old]?.plants.isEnabled = true }
+        appliedWhatIf = .some(id)
+        whatIfCrop?.removeFromParent()
+        whatIfCrop = nil
+        guard let id, let node = beds[id] else { return }
+        let h: Float = 1.83
+        let crop: ModelEntity
+        if let d = node.base.d {
+            crop = ModelEntity(mesh: .generateCylinder(height: h, radius: Float(d) / 2 - 0.08), materials: [material(0x4F8A3C)])
+        } else {
+            let w = Float(node.base.W ?? 1) - 0.16, l = Float(node.base.L ?? 1) - 0.16
+            crop = ModelEntity(mesh: .generateBox(width: w, height: h, depth: l, cornerRadius: 0.12), materials: [material(0x4F8A3C)])
+        }
+        crop.position.y = Self.frameHeight + h / 2
+        node.group.addChild(crop)
+        node.plants.isEnabled = false
+        whatIfCrop = crop
+    }
+
+    // MARK: Camera for a bed
+
+    /// Looking at a bed from its south-east side (+u), a little above, so north-west shadows show.
+    func orbit(forBed id: String) -> Orbit? {
+        guard let b = beds[id]?.base else { return nil }
+        let len = b.L ?? b.d ?? 1
+        return Orbit(position: frame.world(u: b.u + 4.2 + len * 0.2, v: b.v - 2.6, y: b.g + 3.4 + len * 0.15),
+                     target: frame.world(u: b.u, v: b.v, y: b.g + 0.5))
     }
 
     // MARK: Per frame
