@@ -156,7 +156,8 @@ final class WalkScene {
     private var appliedShadows: Bool?
     private var appliedPlants: String?
 
-    init(terrain: Terrain, uBearing: Double) {
+    /// `canopy` is the slow part (about a second in a debug build); pass one built off the main actor.
+    init(terrain: Terrain, canopy: Canopy? = nil, uBearing: Double) {
         frame = WalkFrame(uBearingDegrees: uBearing)
         center = frame.world(u: -4, v: -13, y: -1)
         camera.camera.fieldOfViewInDegrees = Self.fov
@@ -171,23 +172,30 @@ final class WalkScene {
         fill.look(at: center, from: center + SIMD3(-10, 40, 15), relativeTo: nil)
         root.addChild(fill)
 
-        if let ground = Self.terrainEntity(terrain) { root.addChild(ground) }
-        root.addChild(casters(terrain))
-        if let g = terrain.shedTreeGround { root.addChild(shedTree(ground: g)) }
+        let canopy = canopy ?? Canopy(terrain)
+        if let ground = Self.terrainEntity(terrain, ground: canopy.ground) { root.addChild(ground) }
+        let (sheds, hedges) = Self.splitCasters(terrain)
+        root.addChild(shedColumns(sheds, res: terrain.res))
+        let mid = frame.en(u: -4, v: -13)
+        root.addChild(WalkTrees.entity(canopy: canopy, hedges: hedges,
+                                       shedTree: terrain.shedTreeGround.map { (-19, 3.5, $0) },
+                                       near: [mid.east, mid.north]))
         for base in terrain.beds { addBed(base) }
     }
 
     // MARK: Ground
 
-    /// Surface colours by class (lawn, tree, shrub, tall tree, low canopy, building).
-    static let palette: [UInt32] = [0x7D9566, 0x4D6A3C, 0x6A8448, 0x3B5A4C, 0x2F4B36, 0x8F9497]
+    /// Surface colours by class (lawn, tree, shrub, tall tree, low canopy, building). Canopy
+    /// classes are the leaf-litter floor under the crowns.
+    static let palette: [UInt32] = [0x7D9566, 0x66784A, 0x6E8549, 0x5E6E48, 0x66784A, 0x8F9497]
 
-    static func terrainEntity(_ t: Terrain) -> ModelEntity? {
+    /// The ground mesh: bare ground under the canopy (the crowns stand on it), buildings as scanned.
+    static func terrainEntity(_ t: Terrain, ground: [Double]) -> ModelEntity? {
         let W = t.columns, H = t.rows
         var positions = [SIMD3<Float>](), normals = [SIMD3<Float>](), uvs = [SIMD2<Float>]()
         positions.reserveCapacity(W * H); normals.reserveCapacity(W * H); uvs.reserveCapacity(W * H)
         let r = Float(t.res)
-        func h(_ i: Int, _ j: Int) -> Float { Float(t.height(row: min(max(i, 0), H - 1), column: min(max(j, 0), W - 1))) }
+        func h(_ i: Int, _ j: Int) -> Float { Float(ground[min(max(i, 0), H - 1) * W + min(max(j, 0), W - 1)]) }
         for i in 0..<H {
             for j in 0..<W {
                 positions.append(WalkFrame.world(east: t.east(column: j), north: t.north(row: i), y: Double(h(i, j))))
@@ -248,32 +256,28 @@ final class WalkScene {
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
-    /// The shed and back border stand taller than the scan caught: one column per caster.
-    private func casters(_ t: Terrain) -> Entity {
-        let group = Entity()
-        let column = MeshResource.generateBox(width: Float(t.res), height: 1, depth: Float(t.res))
-        let shed = material(0x8A8F91), hedge = material(0x355A34)
+    /// Casters standing on the shed's roof cells, and the rest (the back-border hedge).
+    static func splitCasters(_ t: Terrain) -> (sheds: [Terrain.Caster], hedges: [Terrain.Caster]) {
+        var sheds: [Terrain.Caster] = [], hedges: [Terrain.Caster] = []
         for c in t.casters {
             let onBuilding = t.cell(east: c.east, north: c.north).map { t.surface(row: $0.row, column: $0.column) == 5 } ?? false
-            let e = ModelEntity(mesh: column, materials: [onBuilding ? shed : hedge])
+            if onBuilding { sheds.append(c) } else { hedges.append(c) }
+        }
+        return (sheds, hedges)
+    }
+
+    /// The shed stands taller than the scan caught: one column per caster on its roof.
+    private func shedColumns(_ sheds: [Terrain.Caster], res: Double) -> Entity {
+        let group = Entity()
+        let column = MeshResource.generateBox(width: Float(res), height: 1, depth: Float(res))
+        let shed = material(0x8A8F91)
+        for c in sheds {
+            let e = ModelEntity(mesh: column, materials: [shed])
             e.position = WalkFrame.world(east: c.east, north: c.north, y: c.ground + c.height / 2)
             e.scale = [1, Float(c.height), 1]
             group.addChild(e)
         }
         return group
-    }
-
-    /// The tree beside the shed: a crown with a clear trunk below about 4 m.
-    private func shedTree(ground g: Double) -> Entity {
-        let tree = Entity()
-        let crown = ModelEntity(mesh: .generateSphere(radius: 1), materials: [material(0x5D7A44)])
-        crown.scale = [5, 5.6, 5]
-        crown.position = WalkFrame.world(east: -19, north: 3.5, y: g + 9.6)
-        let trunk = ModelEntity(mesh: .generateCylinder(height: 4.2, radius: 0.34), materials: [material(0x5B4A3A)])
-        trunk.position = WalkFrame.world(east: -19, north: 3.5, y: g + 2.1)
-        tree.addChild(crown)
-        tree.addChild(trunk)
-        return tree
     }
 
     // MARK: Beds

@@ -104,7 +104,8 @@ struct WalkView: View {
         guard scene == nil, let site = model.site else { return }
         do {
             let terrain = try GardenStore().terrain()
-            let s = WalkScene(terrain: terrain, uBearing: site.bedFrame.uBearingDegrees)
+            let canopy = await Task.detached(priority: .userInitiated) { Canopy(terrain) }.value
+            let s = WalkScene(terrain: terrain, canopy: canopy, uBearing: site.bedFrame.uBearingDegrees)
             state = WalkState(frame: s.frame)
             scene = s
         } catch {

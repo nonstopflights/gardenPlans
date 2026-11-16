@@ -27,12 +27,40 @@ enum WalkSnapshot {
         let orbit: (WalkFrame) -> Orbit
     }
 
+    /// A4 on June 21 against the grid (what the test checks) and against the crowns the scene draws.
+    static func a4Check(terrain t: Terrain, site: SiteInfo, frame: WalkFrame) {
+        guard let a4 = t.beds.first(where: { $0.id == "A4" }) else { return }
+        let built = ContinuousClock.now
+        let canopy = Canopy(t)
+        print("canopy built in \(ContinuousClock.now - built)")
+        let p = frame.en(u: a4.u, v: a4.v)
+        func lit(_ h: Double, crowns: Bool) -> Bool {
+            let s = SunEngine.position(at: SunEngine.date(year: 2026, month: 6, day: 21, localHours: h),
+                                       latitude: site.latitude, longitude: site.longitude)
+            return crowns ? t.isSunlit(east: p.east, north: p.north, height: a4.g + 0.3, altitude: s.altitude, azimuth: s.azimuth, canopy: canopy)
+                : t.isSunlit(east: p.east, north: p.north, height: a4.g + 0.3, altitude: s.altitude, azimuth: s.azimuth)
+        }
+        for crowns in [false, true] {
+            let minutes = stride(from: 14.0, to: 16.0, by: 1.0 / 60).filter { lit($0, crowns: crowns) }.count
+            let lastLit: Double = Array(stride(from: 14.0, to: 18.0, by: 1.0 / 60)).last { lit($0, crowns: crowns) } ?? 0
+            let name = crowns ? "crowns" : "grid  "
+            let at2 = lit(14, crowns: crowns) ? "yes" : "no", at430 = lit(16.5, crowns: crowns) ? "yes" : "no"
+            let hh = Int(lastLit), mm = Int((lastLit - Double(hh)) * 60)
+            print("A4 \(name): lit 2 pm \(at2), lit 4:30 pm \(at430), 2–4 pm sun "
+                  + String(format: "%.2f h, last lit %d:%02d", Double(minutes) / 60, hh, mm))
+        }
+        print("crowns: \(canopy.crowns.count) (\(canopy.crowns.filter(\.trunk).count) trees with trunks)")
+    }
+
     static func render(to folder: URL) async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let store = try GardenStore()
         let site = try store.site()
         let terrain = try store.terrain()
+        let built = ContinuousClock.now
         let scene = WalkScene(terrain: terrain, uBearing: site.bedFrame.uBearingDegrees)
+        print("scene built in \(ContinuousClock.now - built)")
+        a4Check(terrain: terrain, site: site, frame: scene.frame)
         let planting = try store.planting()
         scene.showPlants(planting.beds, season: .summer)
         scene.applySoil { _ in 0x5A4230 }
@@ -45,6 +73,10 @@ enum WalkSnapshot {
                   orbit: { _ in Orbit(target: a4, yaw: .pi * 0.15, pitch: 0.75, distance: 9) }),
             .init(name: "a4-1600", month: 6, day: 21, hours: 16,
                   orbit: { _ in Orbit(target: a4, yaw: .pi * 0.15, pitch: 0.75, distance: 9) }),
+            .init(name: "a4-1630", month: 6, day: 21, hours: 16.5,
+                  orbit: { _ in Orbit(target: a4, yaw: .pi * 0.15, pitch: 0.75, distance: 9) }),
+            .init(name: "trees-1500", month: 6, day: 21, hours: 15,
+                  orbit: { f in Orbit(position: f.world(u: 10, v: 2, y: 4), target: f.world(u: -8, v: -18, y: 2)) }),
             .init(name: "rowA-0900", month: 6, day: 21, hours: 9, orbit: { Shot.rowA.orbit($0) }),
             .init(name: "house-1900", month: 6, day: 21, hours: 19.5, orbit: { Shot.house.orbit($0) }),
             .init(name: "top-1200", month: 6, day: 21, hours: 12,
