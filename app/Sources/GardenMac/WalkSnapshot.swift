@@ -13,7 +13,7 @@ enum WalkSnapshot {
         let folder = URL(filePath: args[i + 1], directoryHint: .isDirectory)
         Task { @MainActor in
             do {
-                try await render(to: folder)
+                try await render(to: folder, realScan: args.contains("--real-scan"))
             } catch {
                 FileHandle.standardError.write(Data("snapshot failed: \(error)\n".utf8))
             }
@@ -52,7 +52,7 @@ enum WalkSnapshot {
         print("crowns: \(canopy.crowns.count) (\(canopy.crowns.filter(\.trunk).count) trees with trunks)")
     }
 
-    static func render(to folder: URL) async throws {
+    static func render(to folder: URL, realScan: Bool = false) async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let store = try GardenStore()
         let site = try store.site()
@@ -64,6 +64,13 @@ enum WalkSnapshot {
         scene.showPlants(heights: try store.load().cropHeights(season: .summer))
         scene.applySoil { _ in 0x5A4230 }
         scene.applySelection("A4")
+        if realScan {
+            guard let url = WalkScan.url(dataRoot: nil) else { throw WalkMovie.Failure.writer("no scan") }
+            let loaded = ContinuousClock.now
+            scene.setScan(try await WalkScan.load(from: url, frame: scene.frame))
+            scene.applyLook(realScan: true)
+            print("scan loaded in \(ContinuousClock.now - loaded)")
+        }
 
         let a4 = scene.beds["A4"]!.group.position
         let requests: [Request] = [

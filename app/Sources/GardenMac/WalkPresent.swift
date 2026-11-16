@@ -302,6 +302,7 @@ extension WalkStage {
         s.year = y; s.month = m; s.day = d
         s.orbit = state.orbit
         s.shadows = state.shadows
+        if state.realScan { s.scanURL = state.scanURL }
         s.heights = state.heights(garden, season: plantSeason)
         if state.sunLayer { s.soil = bedHours().mapValues { Theme.sunHex($0) } }
         let st = state

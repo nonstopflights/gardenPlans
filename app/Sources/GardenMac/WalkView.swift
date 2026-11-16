@@ -16,6 +16,10 @@ final class WalkState {
     var shadows = true
     var sunLayer = true
     var labels = true
+    /// The real LiDAR scan in place of the modelled surroundings (applied once the scan has loaded).
+    var realScan = false
+    /// The scan file, when the checkout has one; the movie export loads its own copy.
+    var scanURL: URL?
     var orbit: Orbit
     var goal: Orbit?
     var shot: Shot? = .overview
@@ -169,11 +173,17 @@ struct WalkView: View {
     @State private var state: WalkState?
     @State private var loadError: String?
     @State private var scrollMonitor: Any?
+    @AppStorage(WalkScan.storageKey) private var realScan = false
+    @State private var scanLoading = false
+    @State private var scanError: String?
+
+    private var scanURL: URL? { WalkScan.url(dataRoot: (model.repository as? FileRepository)?.root) }
 
     var body: some View {
         Group {
             if let scene, let state, let site = model.site {
                 WalkStage(scene: scene, state: state, site: site)
+                    .overlay(alignment: .top) { if scanLoading { scanBadge } }
             } else if let loadError {
                 ContentUnavailableView("Could not build the garden", systemImage: "cube.transparent",
                                        description: Text(loadError))
@@ -182,7 +192,50 @@ struct WalkView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .toolbar {
+            ToolbarItem {
+                Picker("Surroundings", selection: $realScan) {
+                    Text("Stylized").tag(false)
+                    Text("Real scan").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+                .disabled(scanURL == nil)
+                .help(scanURL == nil
+                      ? "The LiDAR scan (\(WalkScan.relativePath)) was not found in the checkout"
+                      : scanError.map { "The scan could not be loaded: \($0)" }
+                      ?? "Show the modelled garden or the real LiDAR scan around the beds")
+            }
+        }
         .task { await build() }
+        .task(id: realScan && scene != nil) { await loadScanIfNeeded() }
+    }
+
+    private var scanBadge: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text("Loading the scan…")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
+        .padding(.top, 12)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Load the scan the first time it is asked for; the toggle itself just flips visibility.
+    private func loadScanIfNeeded() async {
+        state?.realScan = realScan
+        state?.scanURL = scanURL
+        guard realScan, let scene, scene.scan == nil, let url = scanURL, !scanLoading else { return }
+        scanLoading = true
+        defer { scanLoading = false }
+        do {
+            scene.setScan(try await WalkScan.load(from: url, frame: scene.frame))
+            scanError = nil
+        } catch is CancellationError {
+        } catch {
+            scanError = "\(error)"
+        }
     }
 
     private func build() async {
@@ -267,6 +320,7 @@ struct WalkStage: View {
         scene.applySun(sun)
         scene.applyCamera(state.orbit)
         scene.applyShadows(state.shadows)
+        scene.applyLook(realScan: state.realScan)
         scene.applySelection(model.selectedBed)
         scene.showPlants(heights: state.heights(model.garden, season: plantSeason))
         scene.applyWhatIf(bed: state.feature == .whatIf ? whatIfBed : nil)

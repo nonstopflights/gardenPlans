@@ -5,6 +5,7 @@ import SwiftUI
 /// inspector, and the Garden menu for beds, months, play and export.
 struct GardenCommands: Commands {
     let model: GardenModel
+    @AppStorage(WalkScan.storageKey) private var realScan = false
 
     var body: some Commands {
         SidebarCommands()
@@ -60,6 +61,11 @@ struct GardenCommands: Commands {
                 .keyboardShortcut("y", modifiers: [.command, .option])
             Button("Crop-Shade What-If") { model.requestWalk(.whatIf) }
                 .keyboardShortcut("k", modifiers: [.command, .option])
+            Divider()
+            Toggle("Real Scan", isOn: $realScan)
+                .keyboardShortcut("r", modifiers: [.command, .option])
+                .disabled(WalkScan.url(dataRoot: (model.repository as? FileRepository)?.root) == nil)
+                .help("Show the LiDAR scan around the beds instead of the modelled garden")
             Divider()
             Button("Export Day Movie…") { model.requestWalk(.exportMovie) }
                 .keyboardShortcut("e", modifiers: [.command, .option])

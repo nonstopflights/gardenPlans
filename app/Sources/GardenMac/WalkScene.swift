@@ -136,6 +136,10 @@ final class WalkScene {
     let fill = DirectionalLight()
     let frame: WalkFrame
     let center: SIMD3<Float>
+    /// The modelled surroundings (ground, sheds, trees, house), hidden while the real scan shows.
+    let stylized = Entity()
+    /// The LiDAR scan, once loaded (`WalkScan`).
+    private(set) var scan: Entity?
 
     struct BedNode {
         let base: Terrain.BedBase
@@ -155,6 +159,7 @@ final class WalkScene {
     private var appliedSelection: String??
     private var appliedShadows: Bool?
     private var appliedPlants: String?
+    private var appliedRealScan: Bool?
 
     /// `canopy` is the slow part (about a second in a debug build); pass one built off the main actor.
     init(terrain: Terrain, canopy: Canopy? = nil, uBearing: Double) {
@@ -173,11 +178,12 @@ final class WalkScene {
         root.addChild(fill)
 
         let canopy = canopy ?? Canopy(terrain)
-        if let ground = Self.terrainEntity(terrain, ground: canopy.ground) { root.addChild(ground) }
+        root.addChild(stylized)
+        if let ground = Self.terrainEntity(terrain, ground: canopy.ground) { stylized.addChild(ground) }
         let (sheds, hedges) = Self.splitCasters(terrain)
-        root.addChild(shedColumns(sheds, res: terrain.res))
+        stylized.addChild(shedColumns(sheds, res: terrain.res))
         let mid = frame.en(u: -4, v: -13)
-        root.addChild(WalkTrees.entity(canopy: canopy, hedges: hedges,
+        stylized.addChild(WalkTrees.entity(canopy: canopy, hedges: hedges,
                                        shedTree: terrain.shedTreeGround.map { (-19, 3.5, $0) },
                                        near: [mid.east, mid.north]))
         for base in terrain.beds { addBed(base) }
@@ -463,6 +469,23 @@ final class WalkScene {
 
     func applyCamera(_ orbit: Orbit) {
         camera.look(at: orbit.target, from: orbit.position, relativeTo: nil)
+    }
+
+    /// Add the loaded scan (hidden until `applyLook(realScan: true)`).
+    func setScan(_ entity: Entity) {
+        scan?.removeFromParent()
+        scan = entity
+        root.addChild(entity)
+        entity.isEnabled = appliedRealScan == true
+    }
+
+    /// Stylized surroundings or the real scan. Beds, plants, labels and the sun stay either way.
+    func applyLook(realScan: Bool) {
+        let on = realScan && scan != nil
+        guard on != appliedRealScan else { return }
+        appliedRealScan = on
+        stylized.isEnabled = !on
+        scan?.isEnabled = on
     }
 
     func applyShadows(_ on: Bool) {

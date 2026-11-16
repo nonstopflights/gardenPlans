@@ -18,6 +18,8 @@ enum WalkMovie {
         var heights: [String: HeightClass] = [:]
         /// Bed-top colours; beds left out show plain soil.
         var soil: [String: UInt32] = [:]
+        /// The LiDAR scan in place of the modelled surroundings, when set.
+        var scanURL: URL?
         var width = 1280, height = 720
         var seconds = 12.0
         var fps = 30
@@ -36,6 +38,10 @@ enum WalkMovie {
                 var s = Settings()
                 s.heights = garden.cropHeights(season: .summer)
                 s.soil = garden.hours(month: 6).mapValues { Theme.sunHex($0) }
+                if args.contains("--real-scan") {
+                    guard let url = WalkScan.url(dataRoot: nil) else { throw Failure.writer("no scan at \(WalkScan.relativePath)") }
+                    s.scanURL = url
+                }
                 let start = ContinuousClock.now
                 try await render(s, site: garden.site, to: url) { _ in }
                 print("wrote \(url.path) in \(ContinuousClock.now - start)")
@@ -77,6 +83,10 @@ enum WalkMovie {
         scene.showPlants(heights: s.heights)
         scene.applySoil { s.soil[$0] ?? 0x5A4230 }
         scene.applyShadows(s.shadows)
+        if let url = s.scanURL {
+            scene.setScan(try await WalkScan.load(from: url, frame: scene.frame))
+            scene.applyLook(realScan: true)
+        }
         scene.applySelection(nil)
         scene.applyCamera(s.orbit ?? Shot.overview.orbit(scene.frame))
 
