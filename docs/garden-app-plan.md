@@ -193,6 +193,8 @@ In priority order; stop wherever time runs out.
 - App icon, Dark Mode pass, Dynamic Type on iPhone, Reduce Motion (no auto-play).
 - README section on building the app; `scripts/app/sync_data.sh` documented.
 
+*Status 2026-11-16:* Mac app: dark mode pass and Reduce Motion (nothing auto-plays at launch) done, plus a Real scan look for the walkthrough, a smoothed lawn, the house as a building, and the crop-shade month fix; 62 tests pass. App icon, Dynamic Type (iPhone, dropped) and the README section are not done. See docs/agents/STATUS.md.
+
 ### Phase 8 — Sun map and the new sections (2026-11-15; done 2026-11-16)
 Done on `mac-app` (S1–S7): Sun map, Overview, Garden plan, Journal, Seed library, Season
 calendar and Photos, with seeds, journal and photos imported once from gardenPlanner.

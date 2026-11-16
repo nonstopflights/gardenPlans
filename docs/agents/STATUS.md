@@ -158,3 +158,21 @@ All six items built on `mac-app`: 5b18472 (present mode), bc7f10a (GardenKit wha
 - In snapshot runs present mode stays windowed (no full-screen transition).
 - **Window captures show the RealityKit scene blank** (sky gradient only) for present, tour, lapse, sweep and what-if; their SwiftUI overlays, captions, labels and hours were checked, the 3D content in those screens was **not** verified. The what-if capture also has a black sidebar (cacheDisplay fallback). The movie's offscreen RealityRenderer frames do show the scene (`movie-0654.png`, `movie-1308.png`: beds coloured by June hours, crops, tree shadows moving), so the scene, crops and soil colours render, but the live window's lapse, sweep and what-if block were not seen in 3D.
 - The movie background is a flat sky colour (midpoint of the window's gradient) rather than a gradient. The export panel (NSSavePanel) and progress badge were built but not exercised by hand; only the headless path was run.
+
+## Mac app Phase 7 — finish pass (2026-11-16)
+
+Five items on `mac-app`: f5baa9d (Real scan toggle), 09b9f74 (smooth lawn, house as a building), d15f58d (crop-shade months), 7efaa3e (dark mode), db109a8 (Reduce Motion). `swift test`: 62 tests pass. Screens in `docs/agents/screens/phase7/`.
+
+- **Real scan** (toolbar Stylized / Real scan, Walkthrough ▸ Real Scan ⌥⌘R): loads `scan/original/garden_scan.usdz` (about 1 s, async, loading badge) in place of the modelled ground, trees and sheds; the beds and crops stay. Disabled with a tooltip when the file is missing. Movie export follows it; `--walk-movie` / `--walk-snapshots` take `--real-scan`.
+- **Lawn and house:** the drawn lawn is smoothed (building cells filled from neighbours, 5×5 median, 3×3 mean; display only, sun maths untouched). The house is a box with a gable roof over its dsm.json footprint (minimum-area rectangle, ridge from the group's top).
+- **Crop shade:** cropshade.json is read as months (June 15, August 15) of a 6 ft crop. The Plants shade note (tall plants only) names the worst-hit neighbour each month. Schema, manifest and a test updated. This fixes the pre-existing bug noted under Phase 5.
+- **Dark mode:** resting season cells, the "Resting" chip and unplanted height chips had light fills with light text; they now use dark-aware colours.
+- **Reduce Motion:** nothing auto-plays at launch. Sun map play and walkthrough lapse/sweep already refused auto-play; the Sun map field's fade-in at launch (and on date change) is now off, and turning Reduce Motion on stops the walkthrough's play.
+
+### Deviations
+
+- The scan uses a lit diffuse material (photo texture, roughness 1, no specular), not "emissive photo + lit share": RealityKit's offscreen renderer ignores emissive textures. Faces in shade read darker than the photo (photo shade plus simulated shade). With trees hidden in scan mode the oak shadows go too.
+- The house box is display only; shadows still come from the heightfield.
+- The live window's Real scan picker and menu toggle were built but not seen working (window captures show RealityKit blank); the scan was checked through `--walk-snapshots --real-scan` and `--walk-movie --real-scan`.
+- Dark captures show the sidebar list, status card, toolbar month picker (Sun map) and search fields (Plants) as white blobs; these are AppKit controls the capture does not draw, so their dark look was not verified.
+- Reduce Motion was audited in code; the system setting was not toggled for a live check.
