@@ -291,7 +291,7 @@ struct WalkStage: View {
             }
         }
         .onAppear { state.reduceMotion = reduceMotion; installMonitors(); launchMode(); handle(model.walkRequest) }
-        .onChange(of: reduceMotion) { _, on in state.reduceMotion = on }
+        .onChange(of: reduceMotion) { _, on in state.reduceMotion = on; if on { state.playing = false } }
         .onChange(of: model.walkRequest) { _, r in handle(r) }
         .onDisappear { removeMonitors() }
         .accessibilityElement(children: .contain)

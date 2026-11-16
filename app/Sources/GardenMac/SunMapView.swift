@@ -295,6 +295,8 @@ struct SunPlanCard: View {
 /// The beds over their surroundings and the sun field, in the bed frame.
 struct SunPlan: View {
     @Environment(GardenModel.self) private var model
+    /// Reduce Motion: the sun field appears and changes without a fade, including at launch.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(AppSettings.unitsKey) private var units = LengthUnit.feet
     private let bounds = SunMapModel.planBounds
     private let inset: CGFloat = 8
@@ -307,7 +309,7 @@ struct SunPlan: View {
             ZStack(alignment: .topLeading) {
                 PlanSurroundings(footprints: model.sunMap.footprints, frame: frame)
                 fieldLayer(frame, field: model.sunMode == .atTime ? moment.map { HeatField($0.field) } : dayField, atTime: model.sunMode == .atTime)
-                    .animation(.easeInOut(duration: 0.35), value: model.date)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: model.date)
                 PlanSurroundingLabels(footprints: model.sunMap.footprints, frame: frame, bounds: bounds, units: units)
                 GardenMap(beds: model.beds, selected: model.selectedBed, inset: inset, bounds: bounds,
                           fill: { fill($0, moment: moment) },
@@ -369,7 +371,7 @@ struct SunPlan: View {
         }
         .blur(radius: 5)
         .opacity(field == nil ? 0 : (atTime ? 0.35 : 0.45))
-        .animation(.easeInOut(duration: 0.35), value: field == nil)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: field == nil)
         .accessibilityHidden(true)
     }
 }
