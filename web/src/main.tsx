@@ -1,12 +1,19 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router'
+import './theme/base.css'
+import './theme/garden-cards.css'
+import App from './App'
+import { createApi } from './store/api'
+import { createGardenStore } from './store/garden'
+import { loadStatic } from './data/static'
 
-function App() {
-  return <main>Garden</main>
-}
+const store = createGardenStore({ api: createApi(), loadStatic: () => loadStatic() })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <BrowserRouter>
+      <App store={store} />
+    </BrowserRouter>
   </StrictMode>,
 )

@@ -1,0 +1,26 @@
+/* Direction A, Garden Cards: light iOS-style ground, white radius-24 cards, green accent.
+   Another direction is another file that sets the same tokens. */
+:root {
+  --bg: #F2F2F7;
+  --card: #FFFFFF;
+  --ink: #1C1C1E;
+  --muted: #6B6B70;
+  --accent: #1F7A4D;
+  --gold: #F2A900;
+  --radius-card: 24px;
+
+  --accent-ink: #FFFFFF;
+  --accent-soft: #E3F1E9;
+  --line: #E5E5EA;
+  --fill: #F2F2F7;
+  --fill-strong: #E5E5EA;
+  --danger: #C0352B;
+  --danger-soft: #FCEBEA;
+  --warn-soft: #FFF4D6;
+  --radius-control: 12px;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.05);
+  --glass: rgba(249, 249, 251, 0.86);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
