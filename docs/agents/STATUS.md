@@ -105,3 +105,21 @@ Built: `SeedLibraryView.swift`, `JournalView.swift`, `PhotosView.swift`, editing
 - **Right columns are plain 320/340 pt columns**, not `.inspector`, like the Sun map.
 - The own-photo data has no beds yet, so the bed filter on "Your photos" is empty until photos are tagged.
 - Commits S3 and S4 don't build alone (the views share `PhotosView.swift` helpers and ContentView routes all three); the S5 commit builds.
+
+## Phase 8 S6–S7: Garden plan, Overview, faster shadow test (2026-11-16)
+
+Built: `GardenPlanView.swift`, `OverviewView.swift`, shared plan layers in `PlanLayers.swift`. Screenshots (1440x960, light and dark, plus the plan with the scan on and the Sun map for comparison) are in `docs/agents/screens/s6-s7/`.
+
+- **Garden plan (S6):** read-only measured plan after `site/plan.template.html`: beds to scale with outside sizes (ft′ in″ or metres, from the Units setting), fences with posts, brick path, dashed work area, the template's six dimension lines, context labels, surroundings from dsm.json (same layer as the Sun map), north arrow and a 20 ft / 6 m scale bar. Toolbar toggles "Scan underlay" and "Dimensions" (stored in `gardenPlanScan`, `gardenPlanDimensions`). Clicking a bed, or a row of the bed schedule table below, sets `model.selectedBed` app-wide. Beds have accessibility labels such as "Bed A4, 8′ 0″ by 4′ 5″".
+- **Overview (S7):** cards that open their section: Daylight today (SunEngine, today's date), Beds in full sun (stored hours for this month), Planned for the season (`SeasonPlan`), Plants (counts by height, seeds still needed), Latest journal (3 newest), Latest photos (4 thumbnails, decoded off the main thread with ImageIO), Data problems (only when `garden.problems` is not empty). Each card has an empty state; no placeholder numbers.
+- **Faster shadow test:** `ShadowModel` keeps a table of the enabled obstruction groups and their highest top, rebuilt only when `disabled` changes, and stops each ray once it is above that height. Debug build, files store, June: coarse field 1.74 s to 1.29 s, fine field 7.8 s to 6.5 s after coarse, all stored months 18.5 s to 15.3 s from launch. Results unchanged (`monthlyHoursMatchTheStoredResults` passes).
+
+### Deviations
+
+- **Scan underlay is not bundled.** `docs/ortho_uv.png` is read from the checkout: first beside the data folder (`FileRepository.root/../docs/`), then from the source checkout (`#filePath`). If neither is found the toggle is disabled with a tooltip. Bundling would need Package.swift and Xcode project resource edits.
+- **Sun map refactor:** its surroundings, labels and north arrow moved unchanged into `PlanLayers.swift` (`PlanSurroundings`, `PlanSurroundingLabels`, `PlanNorthArrow`) so both plans share them. The Sun map looks the same.
+- **Beds in full sun, out of season:** the plan stores March to October only. In November the card shows the last stored month (October 15) and says so, rather than a number for a month with no results.
+- **Bed lengths use a precise formatter** (`LengthUnit.planLength`, ft′ in″ or 2-decimal metres) because `LengthUnit.format` rounds to whole feet or metres.
+- **Fences, path, work area and dimension placements** are constants copied from plan.template.html (`PlanSite`), as they are not in the data files.
+- The "Arborvitae and hydrangea border" label from the template is left out: the height model's "Back arborvitae border" label covers the same row.
+- The Overview's photo folder: `FileRepository.photosFolder` for the files store, else the checkout's `media/photos/`.

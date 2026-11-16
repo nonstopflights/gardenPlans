@@ -81,7 +81,8 @@ struct ContentView: View {
             case .journal: JournalView()
             case .seeds: SeedLibraryView()
             case .photos: PhotosView()
-            case .overview, .gardenPlan: SectionPlaceholder(section: model.section)
+            case .overview: OverviewView()
+            case .gardenPlan: GardenPlanView()
             }
         }
     }
