@@ -1,5 +1,38 @@
 # Agent status
 
+## Phase 8 S2: Shell (mac-app)
+
+**Done.** Built to `docs/sun-map-build-brief.md` sections 3 and 8:
+
+- `NavigationSplitView` with the nine-section sidebar (symbols, Plants badge), a header with the season menu, and a footer with the scan card, save status and the Settings gear. Unbuilt sections (Overview, Garden plan, Journal, Seed library, Photos) show a `ContentUnavailableView`.
+- Season calendar is the old Season screen with `FrostCard`; `PlantCounts` moved into Plants; `BedSunList` left the sidebar.
+- Sun map: month segmented picker, compact date picker, "3D view" and the inspector toggle in the unified toolbar; the bed inspector is a real `.inspector` (300 to 320 pt).
+- View menu: sections on ⌘1 to ⌘9, Show/Hide Inspector ⌥⌘I. Garden menu: Next/Previous Bed ⌥⌘→/←, Next/Previous Month ⌘] ⌘[, Play/Pause Space, Export Sun Hours… ⌘E. Full screen ⌃⌘F is the system item.
+- Settings (⌘,): storage (automatic or files), units (ft or m, wired to the plan's surroundings labels), and the day the Sun map opens on.
+- The window frame and last section are restored. `.hiddenTitleBar` is gone.
+
+`swift test`: 49 tests in 8 suites pass.
+
+**Heat field timing (Debug).** Before: 11.7 s for the June 15 field and bed hours (9 to 40 s reported). After: a coarse 1 m field at 30-minute steps appears in about 1.6 s. A 0.5 m, 15-minute field follows in four strips in the background, then coarse fields for each stored month's 15th (about 1 s each). Stored bed hours are untouched; live hours are only computed for days other than the 15th. Set `GARDEN_TIMING=1` to log the timings.
+
+Screenshots (`docs/agents/screens/s2/`): `sun-map-light-1440.png`, `sun-map-dark-1440.png`, `sun-map-light-1180.png`, and `placeholder-{overview,gardenPlan,journal,seeds,photos}.png`.
+
+### Deviations and why
+
+- **The screenshots show a blank sidebar list and an empty inspector column, and in dark mode a white sidebar.** These are capture artefacts, not missing UI. A view-tree dump shows all nine row views and the inspector's hosting view laid out at the right frames. `cacheDisplay` does not draw nested hosting views or sidebar vibrancy. `WindowSnapshot` now tries `screencapture -l <window>` first, which shows the real window, but it needs Screen Recording permission. Without it, the snapshot falls back to `cacheDisplay`. Check the sidebar and inspector by eye, or grant the permission and rerun the snapshots.
+- **3D walkthrough stays in the sidebar** as the ninth row. The HIG would put it as a toolbar-only mode; the brief lists it as a section and ⌘9 depends on it.
+- **The walkthrough keeps its own floating `BedInspector`** (now in `WalkView.swift`) instead of `.inspector`. It floats over the 3D view and hides with Present; a column would shrink the scene.
+- **The toolbar title is removed** (`.toolbar(removing: .title)`) because the month picker is the toolbar centre. The `.navigationTitle` is kept for the Window menu and accessibility.
+- **No Journal or Seed library badges yet.** Their counts arrive with the S3/S4 GardenKit types.
+- **Next/Previous Bed use ⌥⌘ arrows.** Plain arrows still move bed and month while the Sun map has focus; the menu needs a modifier so it does not take arrows from text fields.
+- **Space is the Play shortcut only on the Sun map.** Elsewhere it is disabled so typing a space is never taken.
+- **A storage change applies on the next launch.** The repository is chosen once at start.
+- **The coarse heat field is blockier for about 1.5 s** until the fine field lands. The 1180 and 1440 screenshots may show it, since the snapshot timer can fire first.
+
+### For other agents
+
+- GardenKit speed-up (not done here; GardenKit is another agent's area): `ShadowModel.sunlit()` builds `String(g)` for `disabled.contains` for every group on every ray step. Precomputing the enabled group list once per model would cut Debug field time a lot.
+
 ## Phase 8 S1: Sun map screen (mac-app)
 
 **Done.** The screen is built to `docs/sun-map-build-brief.md` sections 1, 4, 5, 6.1, 8 and 9. It has:
