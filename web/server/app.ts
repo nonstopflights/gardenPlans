@@ -1,0 +1,159 @@
+import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { Hono, type Context } from 'hono'
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import { serveStatic } from '@hono/node-server/serve-static'
+import { getConnInfo } from '@hono/node-server/conninfo'
+import { sameSecret, sign, verify } from './session.js'
+
+export interface ServerEnv {
+  GARDEN_API_URL: string
+  /** Read only here and sent only to GARDEN_API_URL; never logged or returned. */
+  GARDEN_API_TOKEN: string
+  GARDEN_WEB_PASSWORD: string
+  GARDEN_SESSION_SECRET: string
+  /** Absolute path of the repo's data/ folder. */
+  GARDEN_DATA_DIR: string
+  /** Absolute path of scan/scene.json. */
+  GARDEN_SCENE_PATH: string
+  /** Absolute path of the built SPA (web/dist). */
+  distDir: string
+}
+
+export interface AppOptions {
+  now?: () => number
+  /** The address sign-in failures are counted against. */
+  clientIp?: (c: Context) => string
+}
+
+export const SESSION_COOKIE = 'garden_session'
+export const SESSION_SECONDS = 30 * 24 * 60 * 60
+const MAX_FAILURES = 5
+const FAILURE_WINDOW_MS = 60_000
+
+/** The four PostgREST RPCs the app may call, with their methods. */
+const ALLOWED_RPC: Record<string, 'GET' | 'POST'> = {
+  garden_plants: 'GET',
+  garden_planting: 'GET',
+  save_plants: 'POST',
+  save_planting: 'POST',
+}
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
+
+function defaultClientIp(c: Context): string {
+  try {
+    return getConnInfo(c).remote.address ?? 'unknown'
+  } catch {
+    return 'unknown'
+  }
+}
+
+export function createApp(env: ServerEnv, fetchFn: typeof fetch = fetch, opts: AppOptions = {}) {
+  const now = opts.now ?? Date.now
+  const clientIp = opts.clientIp ?? defaultClientIp
+  const failures = new Map<string, number[]>()
+  const app = new Hono()
+
+  const signedIn = (c: Context): boolean => {
+    const token = getCookie(c, SESSION_COOKIE)
+    return token !== undefined && verify(token, env.GARDEN_SESSION_SECRET, now())
+  }
+  const notFound = (c: Context) => c.json({ error: 'Not found' }, 404)
+
+  // ---------- sign-in ----------
+
+  app.post('/auth/login', async c => {
+    const ip = clientIp(c)
+    const t = now()
+    const recent = (failures.get(ip) ?? []).filter(at => t - at < FAILURE_WINDOW_MS)
+    failures.set(ip, recent)
+    if (recent.length >= MAX_FAILURES) return c.json({ error: 'Too many tries, wait a minute' }, 429)
+
+    let passphrase = ''
+    try {
+      const body = (await c.req.json()) as { passphrase?: unknown }
+      if (typeof body.passphrase === 'string') passphrase = body.passphrase
+    } catch {
+      // not JSON: treated as a wrong passphrase
+    }
+    if (!env.GARDEN_WEB_PASSWORD || !sameSecret(passphrase, env.GARDEN_WEB_PASSWORD)) {
+      recent.push(t)
+      return c.json({ error: "That passphrase didn't work" }, 401)
+    }
+    failures.delete(ip)
+    setCookie(c, SESSION_COOKIE, sign(t + SESSION_SECONDS * 1000, env.GARDEN_SESSION_SECRET), {
+      httpOnly: true,
+      sameSite: 'Lax',
+      secure: !LOCAL_HOSTS.has(new URL(c.req.url).hostname),
+      path: '/',
+      maxAge: SESSION_SECONDS,
+    })
+    return c.body(null, 204)
+  })
+
+  app.post('/auth/logout', c => {
+    deleteCookie(c, SESSION_COOKIE, { path: '/' })
+    return c.body(null, 204)
+  })
+
+  app.get('/auth/me', c => (signedIn(c) ? c.json({ ok: true }) : c.json({ error: 'Sign in first' }, 401)))
+
+  // ---------- everything under /api and /data needs a session ----------
+
+  const requireSession = async (c: Context, next: () => Promise<void>) => {
+    if (!signedIn(c)) return c.json({ error: 'Sign in first' }, 401)
+    await next()
+  }
+  app.use('/api/*', requireSession)
+  app.use('/data/*', requireSession)
+
+  app.all('/api/rpc/:name', async c => {
+    const name = c.req.param('name')
+    const method = ALLOWED_RPC[name]
+    if (!method || c.req.method !== method) return notFound(c)
+    const search = new URL(c.req.url).search
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${env.GARDEN_API_TOKEN}`,
+      Accept: 'application/json',
+    }
+    let body: string | undefined
+    if (method === 'POST') {
+      headers['Content-Type'] = 'application/json'
+      body = await c.req.text()
+    }
+    let upstream: Response
+    try {
+      upstream = await fetchFn(`${env.GARDEN_API_URL.replace(/\/+$/, '')}/rpc/${name}${search}`, { method, headers, body })
+    } catch {
+      return c.json({ error: 'The garden server could not be reached' }, 502)
+    }
+    const text = await upstream.text()
+    const nullBody = upstream.status === 204 || upstream.status === 205 || upstream.status === 304
+    return new Response(nullBody ? null : text, {
+      status: upstream.status,
+      headers: { 'Content-Type': upstream.headers.get('content-type') ?? 'application/json' },
+    })
+  })
+  app.all('/api/*', notFound)
+
+  app.get('/data/scene.json', serveStatic({ path: env.GARDEN_SCENE_PATH }))
+  app.get('/data/*', serveStatic({ root: env.GARDEN_DATA_DIR, rewriteRequestPath: p => p.replace(/^\/data/, '') }))
+  app.all('/data/*', notFound)
+
+  // ---------- the app shell ----------
+
+  if (existsSync(env.distDir)) {
+    const indexPath = path.join(env.distDir, 'index.html')
+    app.get('*', serveStatic({ root: env.distDir }))
+    app.get('*', async c => {
+      // App routes have no extension; a missing file with one is a real 404.
+      if (path.extname(c.req.path) !== '') return notFound(c)
+      return c.html(await readFile(indexPath, 'utf8'))
+    })
+  }
+  app.all('*', notFound)
+
+  return app
+}
