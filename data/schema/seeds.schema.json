@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "seeds.schema.json",
+  "title": "Seed library",
+  "description": "Seeds on hand, wanted or used up (contract 1.3.0). plants.json entries point here with their optional seed id.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "name", "variety", "family", "status"],
+    "properties": {
+      "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+      "name": { "type": "string", "description": "Crop, e.g. Tomato." },
+      "variety": { "type": "string", "description": "Variety, e.g. Cherokee Purple; empty when the packet has none." },
+      "family": { "type": "string", "pattern": "^[a-z][a-z-]*$", "description": "Crop family, lower case, as in plants.json and sun_needs.json." },
+      "height": { "enum": ["short", "medium", "tall"], "description": "Height class (optional)." },
+      "status": { "enum": ["current", "want", "past"], "description": "current: seeds on hand; want: to buy; past: used up or dropped." },
+      "notes": { "type": "string", "description": "Free-text notes (optional)." }
+    }
+  }
+}

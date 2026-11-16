@@ -17,6 +17,7 @@
       "seedsReady": { "type": "boolean", "description": "Seeds are on hand." },
       "bed": { "type": "string", "description": "Bed id, matching beds.json." },
       "season": { "enum": ["spring", "summer", "fall"], "description": "Season it occupies the bed." },
+      "seed": { "type": "string", "description": "Seed id, matching seeds.json (optional, contract 1.3.0)." },
       "notes": { "type": "string", "description": "Free-text notes (optional)." }
     }
   }

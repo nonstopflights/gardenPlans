@@ -14,6 +14,17 @@ public protocol GardenRepository: Sendable {
     func load() async throws -> Garden
     func save(plants: [Plant]) async throws
     func save(planting: SeasonPlan) async throws
+    /// Library files (contract 1.3.0). Default implementations refuse, so older
+    /// conformers keep compiling.
+    func save(seeds: [Seed]) async throws
+    func save(journal: [JournalEntry]) async throws
+    func save(photos: [Photo]) async throws
+}
+
+extension GardenRepository {
+    public func save(seeds: [Seed]) async throws { throw GardenDataError.readOnly(name) }
+    public func save(journal: [JournalEntry]) async throws { throw GardenDataError.readOnly(name) }
+    public func save(photos: [Photo]) async throws { throw GardenDataError.readOnly(name) }
 }
 
 /// The copy of the contract bundled into the app. Read-only.
@@ -44,6 +55,8 @@ public actor FileRepository: GardenRepository {
     public func save(plants: [Plant]) async throws {
         let garden = try await load()
         try GardenValidator.check(plants: plants, planting: garden.planting, bedIDs: garden.beds.map(\.id))
+        let seedProblems = GardenValidator.seedProblems(plants: plants, seeds: garden.seeds)
+        if !seedProblems.isEmpty { throw GardenDataError.invalid(seedProblems) }
         try write(ContractJSON.format(JSONEncoder.contract.encode(plants), expandDepth: 1), id: "plants")
     }
 
@@ -53,6 +66,38 @@ public actor FileRepository: GardenRepository {
         try write(ContractJSON.format(JSONEncoder.contract.encode(planting), expandDepth: 2), id: "planting")
     }
 
+    /// The folder photo files live in: `media/photos/` beside this data folder.
+    public nonisolated var photosFolder: URL { MediaFolder.photos(forDataRoot: root) }
+
+    public func save(seeds: [Seed]) async throws {
+        let garden = try await load()
+        try GardenValidator.check(seeds: seeds, journal: garden.journal, photos: garden.photos,
+                                  plants: garden.plants, bedIDs: garden.beds.map(\.id))
+        try write(ContractJSON.format(JSONEncoder.contract.encode(seeds), expandDepth: 1), id: "seeds")
+    }
+
+    public func save(journal: [JournalEntry]) async throws {
+        let garden = try await load()
+        try GardenValidator.check(seeds: garden.seeds, journal: journal, photos: garden.photos,
+                                  plants: garden.plants, bedIDs: garden.beds.map(\.id))
+        try write(ContractJSON.format(JSONEncoder.contract.encode(journal), expandDepth: 1), id: "journal")
+    }
+
+    /// Saves the photo index only; copying image files into `photosFolder` is the caller's job.
+    public func save(photos: [Photo]) async throws {
+        let garden = try await load()
+        try GardenValidator.check(seeds: garden.seeds, journal: garden.journal, photos: photos,
+                                  plants: garden.plants, bedIDs: garden.beds.map(\.id))
+        try write(ContractJSON.format(JSONEncoder.contract.encode(photos), expandDepth: 1), id: "photos")
+    }
+
+    /// Manifest entries for the optional 1.3.0 files, added on first save to an older folder.
+    private static let optionalEntries: [String: (path: String, description: String)] = [
+        "seeds": ("seeds.json", "Seed library: seeds on hand, wanted or used up (optional, contract 1.3.0)."),
+        "journal": ("journal.json", "Dated garden journal entries (optional, contract 1.3.0)."),
+        "photos": ("photos.json", "Photo index; the files live in media/photos/, outside the manifest (optional, contract 1.3.0)."),
+    ]
+
     /// Writes one contract file and updates its manifest entry, keeping every other
     /// manifest key (and its exact text) as it was.
     private func write(_ data: Data, id: String) throws {
@@ -60,8 +105,17 @@ public actor FileRepository: GardenRepository {
         var manifest = try ContractJSON.parse(Data(contentsOf: manifestURL))
         guard case var .object(top) = manifest,
               let filesIndex = top.firstIndex(where: { $0.key == "files" }),
-              case var .array(files) = top[filesIndex].value,
-              let entryIndex = files.firstIndex(where: { $0["id"] == .string(id) }),
+              case var .array(files) = top[filesIndex].value
+        else { throw GardenDataError.unknownFile(id) }
+        if !files.contains(where: { $0["id"] == .string(id) }), let extra = Self.optionalEntries[id] {
+            let schema = "schema/" + extra.path.replacingOccurrences(of: ".json", with: ".schema.json")
+            files.append(.object([
+                .init(key: "id", value: .string(id)), .init(key: "path", value: .string(extra.path)),
+                .init(key: "schema", value: .string(schema)), .init(key: "bytes", value: .number("0")),
+                .init(key: "sha256", value: .string("")), .init(key: "description", value: .string(extra.description)),
+            ]))
+        }
+        guard let entryIndex = files.firstIndex(where: { $0["id"] == .string(id) }),
               case var .object(entry) = files[entryIndex],
               let path = files[entryIndex]["path"]?.stringValue
         else { throw GardenDataError.unknownFile(id) }
@@ -239,7 +293,9 @@ enum ContractJSON: Equatable {
 
     /// Key order of the contract files (JSONEncoder does not keep declaration order).
     static let keyOrder = ["year", "seasons", "beds",
-                           "id", "name", "variety", "family", "tray", "height", "seedsReady", "bed", "season", "notes",
+                           "id", "file", "takenOn", "date",
+                           "name", "variety", "family", "tray", "height", "seedsReady", "bed", "plant", "season",
+                           "seed", "status", "notes", "text", "caption", "source", "photos",
                            "spring", "summer", "fall", "crop", "resting", "note"]
 
     /// Lays out freshly encoded data, putting keys in `keyOrder` first.

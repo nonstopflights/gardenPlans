@@ -100,7 +100,8 @@ public struct GardenStore: Sendable {
     public func load() throws -> Garden {
         try Garden(site: site(), beds: beds(), sun: sunHours(), sunByTimeOfDay: sunByTimeOfDay(),
                    cropShade: cropShade(), planting: planting(), plants: plants(),
-                   sunNeeds: sunNeeds(), contractVersion: manifest.contractVersion)
+                   sunNeeds: sunNeeds(), seeds: seeds(), journal: journal(), photos: photos(),
+                   contractVersion: manifest.contractVersion)
     }
 }
 
@@ -116,11 +117,16 @@ public struct Garden: Sendable {
     public var plants: [Plant]
     /// Crop family → hours of sun it needs (empty before contract 1.3.0).
     public let sunNeeds: [String: SunNeed]
+    /// Seed library, journal and photo index (empty before contract 1.3.0).
+    public var seeds: [Seed]
+    public var journal: [JournalEntry]
+    public var photos: [Photo]
     public let contractVersion: String
 
     public init(site: SiteInfo, beds: [Bed], sun: [String: BedSun],
                 sunByTimeOfDay: [String: [Int: SunByTimeOfDay]], cropShade: CropShade,
-                planting: SeasonPlan, plants: [Plant], sunNeeds: [String: SunNeed] = [:], contractVersion: String) {
+                planting: SeasonPlan, plants: [Plant], sunNeeds: [String: SunNeed] = [:],
+                seeds: [Seed] = [], journal: [JournalEntry] = [], photos: [Photo] = [], contractVersion: String) {
         self.site = site
         self.beds = beds.sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
         self.sun = sun
@@ -129,6 +135,9 @@ public struct Garden: Sendable {
         self.planting = planting
         self.plants = plants
         self.sunNeeds = sunNeeds
+        self.seeds = seeds
+        self.journal = journal
+        self.photos = photos
         self.contractVersion = contractVersion
     }
 
@@ -152,5 +161,6 @@ public struct Garden: Sendable {
             if sunByTimeOfDay[id] == nil { found.append("No time-of-day split for \(id)") }
         }
         return found + GardenValidator.problems(plants: plants, planting: planting, bedIDs: beds.map(\.id))
+            + GardenValidator.problems(seeds: seeds, journal: journal, photos: photos, plants: plants, bedIDs: beds.map(\.id))
     }
 }

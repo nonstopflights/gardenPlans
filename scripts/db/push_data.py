@@ -48,13 +48,20 @@ def call(url: str, token: str, function: str, body: dict):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--url", default=os.environ.get("GARDEN_API_URL", "https://api.elchert.net"))
-    url = ap.parse_args().url.rstrip("/")
+    ap.add_argument("--library", action="store_true",
+                    help="also push seeds.json, journal.json and photos.json (needs db/002_seeds_journal_photos.sql)")
+    args = ap.parse_args()
+    url = args.url.rstrip("/")
     token = token_for(url)
     plants = json.loads((DATA / "plants.json").read_text(encoding="utf-8"))
     planting = json.loads((DATA / "planting.json").read_text(encoding="utf-8"))
     saved = call(url, token, "save_plants", {"items": plants})
     plan = call(url, token, "save_planting", {"plan": planting})
     print(f"Server now has {len(saved)} plants and the {plan['year']} plan for {len(plan['beds'])} beds.")
+    if args.library:
+        for name, function in (("seeds", "save_seeds"), ("journal", "save_journal"), ("photos", "save_photos")):
+            items = json.loads((DATA / f"{name}.json").read_text(encoding="utf-8"))
+            print(f"Server now has {len(call(url, token, function, {'items': items}))} {name} items.")
 
 
 if __name__ == "__main__":

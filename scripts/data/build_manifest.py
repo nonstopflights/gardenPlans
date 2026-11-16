@@ -28,6 +28,9 @@ FILES = [
     ("planting", "planting.json", "What grows in each bed in spring, summer and fall, and its height class."),
     ("plants", "plants.json", "Placed plants: variety, family, seed tray, height class, seed status and bed."),
     ("sunNeeds", "sun_needs.json", "Hours of direct sun a day each crop family needs (optional, contract 1.3.0)."),
+    ("seeds", "seeds.json", "Seed library: seeds on hand, wanted or used up (optional, contract 1.3.0)."),
+    ("journal", "journal.json", "Dated garden journal entries (optional, contract 1.3.0)."),
+    ("photos", "photos.json", "Photo index; the files live in media/photos/, outside the manifest (optional, contract 1.3.0)."),
 ]
 
 

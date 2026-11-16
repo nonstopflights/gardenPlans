@@ -11,3 +11,6 @@ app/Sources/GardenKit/Resources/data/
 # Per-user Xcode state
 xcuserdata/
 *.xcworkspace/xcuserdata/
+
+# Photo files from the Garden Planner import (scripts/import/); ~10 MB, partly third-party catalog images
+media/

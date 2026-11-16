@@ -70,8 +70,8 @@
       "id": "plants",
       "path": "plants.json",
       "schema": "schema/plants.schema.json",
-      "bytes": 2775,
-      "sha256": "cb4c91f9e53d6b706d119fa4b16fdc488b1c617b0606d700b09b8a276841d74a",
+      "bytes": 3313,
+      "sha256": "74488909789c9b872ca2a39147ab387da913d6ce58dd50b2b8cea44e5aa34530",
       "description": "Placed plants: variety, family, seed tray, height class, seed status and bed."
     },
     {
@@ -81,6 +81,30 @@
       "bytes": 158,
       "sha256": "d84d4788ce181375ac65e5965a7a8a71a8954dd0664ec57b9cde0a4c532c8f3b",
       "description": "Hours of direct sun a day each crop family needs (optional, contract 1.3.0)."
+    },
+    {
+      "id": "seeds",
+      "path": "seeds.json",
+      "schema": "schema/seeds.schema.json",
+      "bytes": 29233,
+      "sha256": "df65c065f14528cf13a810d29d099be439aa441fb4e0fc435858254f5f8606d3",
+      "description": "Seed library: seeds on hand, wanted or used up (optional, contract 1.3.0)."
+    },
+    {
+      "id": "journal",
+      "path": "journal.json",
+      "schema": "schema/journal.schema.json",
+      "bytes": 8383,
+      "sha256": "a51bcc34e7e5d96d26e64b545cfd3af112b413f5ecbc0585fa8465fb584e1502",
+      "description": "Dated garden journal entries (optional, contract 1.3.0)."
+    },
+    {
+      "id": "photos",
+      "path": "photos.json",
+      "schema": "schema/photos.schema.json",
+      "bytes": 16945,
+      "sha256": "f8593d994b2620370a64dbcd0d9756dab9a1368db1e5019cdd9bc0bad6b77e94",
+      "description": "Photo index; the files live in media/photos/, outside the manifest (optional, contract 1.3.0)."
     }
   ]
 }

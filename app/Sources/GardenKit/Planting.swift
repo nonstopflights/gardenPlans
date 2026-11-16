@@ -127,11 +127,13 @@ public struct Plant: Codable, Sendable, Equatable, Hashable, Identifiable {
     public var seedsReady: Bool
     public var bed: String
     public var season: GardenSeason
+    /// Seed library id from seeds.json (contract 1.3.0, optional).
+    public var seed: String?
     public var notes: String?
 
     public init(id: String, name: String, variety: String = "", family: String = "", tray: Int? = nil,
                 height: HeightClass? = nil, seedsReady: Bool = false, bed: String,
-                season: GardenSeason, notes: String? = nil) {
+                season: GardenSeason, notes: String? = nil, seed: String? = nil) {
         self.id = id
         self.name = name
         self.variety = variety
@@ -141,11 +143,12 @@ public struct Plant: Codable, Sendable, Equatable, Hashable, Identifiable {
         self.seedsReady = seedsReady
         self.bed = bed
         self.season = season
+        self.seed = seed
         self.notes = notes
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, variety, family, tray, height, seedsReady, bed, season, notes
+        case id, name, variety, family, tray, height, seedsReady, bed, season, seed, notes
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -159,6 +162,7 @@ public struct Plant: Codable, Sendable, Equatable, Hashable, Identifiable {
         try c.encode(seedsReady, forKey: .seedsReady)
         try c.encode(bed, forKey: .bed)
         try c.encode(season, forKey: .season)
+        if let seed, !seed.isEmpty { try c.encode(seed, forKey: .seed) }
         if let notes, !notes.isEmpty { try c.encode(notes, forKey: .notes) }
     }
 

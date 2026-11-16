@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "journal.schema.json",
+  "title": "Journal",
+  "description": "Dated garden journal entries (contract 1.3.0). bed, plant, seed and photos must exist in beds.json, plants.json, seeds.json and photos.json.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "date", "text"],
+    "properties": {
+      "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+      "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "YYYY-MM-DD." },
+      "bed": { "type": "string", "description": "Bed id, matching beds.json (optional)." },
+      "plant": { "type": "string", "description": "Plant id, matching plants.json (optional)." },
+      "seed": { "type": "string", "description": "Seed id, matching seeds.json (optional)." },
+      "text": { "type": "string" },
+      "photos": { "type": "array", "items": { "type": "string" }, "description": "Photo ids, matching photos.json (optional)." }
+    }
+  }
+}

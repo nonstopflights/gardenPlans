@@ -3,7 +3,8 @@ import Foundation
 import Security
 #endif
 
-/// Plants and the season plan stored in Postgres behind PostgREST (see db/001_garden.sql).
+/// Plants, the season plan and the library files (seeds, journal, photo index) stored in
+/// Postgres behind PostgREST (see db/001_garden.sql and db/002_seeds_journal_photos.sql).
 ///
 /// The server speaks the same JSON as data/plants.json and data/planting.json through
 /// four functions, so this type only moves contract values over HTTP:
@@ -31,16 +32,55 @@ public struct PostgRESTRepository: GardenRepository {
         var garden = try GardenStore(source: BundledDataSource()).load()
         async let plants: [Plant] = call("garden_plants")
         async let plan: SeasonPlan? = call("garden_planting")
+        async let seeds: [Seed]? = optionalCall("garden_seeds")
+        async let journal: [JournalEntry]? = optionalCall("garden_journal")
+        async let photos: [Photo]? = optionalCall("garden_photos")
         garden.plants = try await plants
         // An empty server has no plan yet; keep the bundled one until the first save.
         if let plan = try await plan { garden.planting = plan }
+        // Library files (db/002): a server without them, or with nothing saved yet,
+        // keeps the bundled copy.
+        if let seeds = try await seeds, !seeds.isEmpty { garden.seeds = seeds }
+        if let journal = try await journal, !journal.isEmpty { garden.journal = journal }
+        if let photos = try await photos, !photos.isEmpty { garden.photos = photos }
         return garden
     }
 
     public func save(plants: [Plant]) async throws {
         let garden = try await load()
         try GardenValidator.check(plants: plants, planting: garden.planting, bedIDs: garden.beds.map(\.id))
+        let seedProblems = GardenValidator.seedProblems(plants: plants, seeds: garden.seeds)
+        if !seedProblems.isEmpty { throw GardenDataError.invalid(seedProblems) }
         let _: [Plant] = try await call("save_plants", body: ["items": plants])
+    }
+
+    public func save(seeds: [Seed]) async throws {
+        let garden = try await load()
+        try GardenValidator.check(seeds: seeds, journal: garden.journal, photos: garden.photos,
+                                  plants: garden.plants, bedIDs: garden.beds.map(\.id))
+        let _: [Seed] = try await call("save_seeds", body: ["items": seeds])
+    }
+
+    public func save(journal: [JournalEntry]) async throws {
+        let garden = try await load()
+        try GardenValidator.check(seeds: garden.seeds, journal: journal, photos: garden.photos,
+                                  plants: garden.plants, bedIDs: garden.beds.map(\.id))
+        let _: [JournalEntry] = try await call("save_journal", body: ["items": journal])
+    }
+
+    /// Saves the photo index on the server; the image files stay in media/photos/ on this Mac.
+    public func save(photos: [Photo]) async throws {
+        let garden = try await load()
+        try GardenValidator.check(seeds: garden.seeds, journal: garden.journal, photos: photos,
+                                  plants: garden.plants, bedIDs: garden.beds.map(\.id))
+        let _: [Photo] = try await call("save_photos", body: ["items": photos])
+    }
+
+    /// Like `call`, but nil when the server does not have the function yet (404 before
+    /// db/002_seeds_journal_photos.sql is applied).
+    private func optionalCall<Result: Decodable>(_ function: String) async throws -> Result? {
+        do { return try await call(function) as Result }
+        catch let GardenDataError.server(404, _) { return nil }
     }
 
     public func save(planting: SeasonPlan) async throws {
