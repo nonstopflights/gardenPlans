@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import type { GardenStore } from './store/garden'
 import { GardenProvider, useGarden } from './store/useGarden'
 import { Shell } from './shell/Shell'
 import { SignIn } from './shell/SignIn'
 import { createAuth } from './shell/auth'
-import { Placeholder } from './screens/Placeholder'
 import { PlanSun } from './screens/PlanSun'
 import { Season } from './screens/Season'
 import { Plants } from './screens/Plants'
+
+// three.js is large; load the walkthrough only when it is opened.
+const Walk = lazy(() => import('./screens/Walk').then(m => ({ default: m.Walk })))
 
 type AuthState = 'checking' | 'in' | 'out'
 
@@ -102,7 +104,14 @@ function Routed({ store, fetchFn }: Required<AppProps>) {
         <Route index element={<PlanSun />} />
         <Route path="season" element={<Season />} />
         <Route path="plants" element={<Plants />} />
-        <Route path="walk" element={<Placeholder title="Walkthrough" />} />
+        <Route
+          path="walk"
+          element={
+            <Suspense fallback={<p className="muted">Loading the walkthrough…</p>}>
+              <Walk />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

@@ -139,6 +139,14 @@ export function createApp(env: ServerEnv, fetchFn: typeof fetch = fetch, opts: A
   app.all('/api/*', notFound)
 
   app.get('/data/scene.json', serveStatic({ path: env.GARDEN_SCENE_PATH }))
+  // scene.json names its textures by bare file name (baseColor_1.webp), so the loader asks for
+  // /data/<name>.webp; those come from the scan folder beside scene.json, not from data/.
+  const sceneDir = path.dirname(env.GARDEN_SCENE_PATH)
+  app.get('/data/:texture{[A-Za-z0-9_-]+\\.webp}', async (c, next) => {
+    const file = path.join(sceneDir, c.req.param('texture'))
+    if (!existsSync(file)) return notFound(c)
+    return serveStatic({ path: file })(c, next)
+  })
   app.get('/data/*', serveStatic({ root: env.GARDEN_DATA_DIR, rewriteRequestPath: p => p.replace(/^\/data/, '') }))
   app.all('/data/*', notFound)
 

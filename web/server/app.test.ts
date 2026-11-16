@@ -205,6 +205,36 @@ describe('static data', () => {
     expect(() => JSON.parse(scene.body)).not.toThrow()
   })
 
+  it('serves the scan textures next to scene.json, behind the session', async () => {
+    const scanDir = mkdtempSync(path.join(tmpdir(), 'garden-scan-'))
+    writeFileSync(path.join(scanDir, 'scene.json'), JSON.stringify({ images: [{ uri: 'baseColor_1.webp' }] }))
+    writeFileSync(path.join(scanDir, 'baseColor_1.webp'), Buffer.from('RIFF0000WEBPVP8 '))
+    writeFileSync(path.join(scanDir, 'notes.txt'), 'not a texture')
+    const app = createApp({ ...env, GARDEN_SCENE_PATH: path.join(scanDir, 'scene.json') }, fakeUpstream())
+    const cookie = cookieFor()
+    expect((await send(app, '/data/baseColor_1.webp')).res.status).toBe(401)
+    const tex = await send(app, '/data/baseColor_1.webp', { headers: { cookie } })
+    expect(tex.res.status).toBe(200)
+    expect(tex.res.headers.get('content-type')).toBe('image/webp')
+    expect(tex.body.startsWith('RIFF')).toBe(true)
+    // Only textures come from the scan folder; data/ still serves its own files.
+    expect((await send(app, '/data/notes.txt', { headers: { cookie } })).res.status).toBe(404)
+    expect((await send(app, '/data/missing.webp', { headers: { cookie } })).res.status).toBe(404)
+    expect((await send(app, '/data/manifest.json', { headers: { cookie } })).res.status).toBe(200)
+  })
+
+  it('serves the real scan textures that scene.json names', async () => {
+    const app = createApp(env, fakeUpstream())
+    const cookie = cookieFor()
+    const scene = JSON.parse((await send(app, '/data/scene.json', { headers: { cookie } })).body) as { images: { uri: string }[] }
+    expect(scene.images.length).toBeGreaterThan(0)
+    for (const img of scene.images) {
+      const res = await app.request(`/data/${img.uri}`, { headers: { cookie } })
+      expect(res.status).toBe(200)
+      await res.arrayBuffer()
+    }
+  })
+
   it('does not serve files outside the data folder', async () => {
     const app = createApp(env, fakeUpstream())
     const cookie = cookieFor()
