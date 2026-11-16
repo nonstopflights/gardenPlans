@@ -101,4 +101,24 @@ import Testing
         #expect(SunByTimeOfDay.compassPoint(135) == "south-east")
         #expect(SunByTimeOfDay.compassPoint(359) == "north")
     }
+
+    @Test func surroundingsSitInTheBedFrame() throws {
+        let prints = try store.heightModel().footprints(uBearingDegrees: garden.site.bedFrame.uBearingDegrees)
+        let shed = try #require(prints.first { $0.group.name == "Shed" })
+        #expect(shed.minU > -19.5 && shed.maxU < -13.5)
+        #expect(shed.minV > -17.5 && shed.maxV < -12.5)
+    }
+
+    @Test func heatFieldAgreesWithStoredHours() throws {
+        let model = try store.shadowModel()
+        let a4 = try #require(garden.beds.first { $0.id == "A4" })
+        let field = model.field(minU: a4.u - 0.25, maxU: a4.u + 0.25, minV: a4.v - 0.25, maxV: a4.v + 0.25,
+                                uBearingDegrees: garden.site.bedFrame.uBearingDegrees, year: 2026, month: 6, day: 15)
+        #expect(field.cols == 1 && field.rows == 1)
+        let stored = try #require(garden.hours("A4", month: 6))
+        #expect(abs(field.values[0] - stored) < 1.5, "field \(field.values[0]) stored \(stored)")
+        let noon = model.field(minU: a4.u - 0.25, maxU: a4.u + 0.25, minV: a4.v - 0.25, maxV: a4.v + 0.25,
+                               uBearingDegrees: garden.site.bedFrame.uBearingDegrees, year: 2026, month: 6, day: 15, localHours: 12)
+        #expect(noon.values[0] > 0.5)
+    }
 }

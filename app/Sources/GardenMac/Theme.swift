@@ -1,3 +1,4 @@
+import AppKit
 import GardenKit
 import SwiftUI
 
@@ -6,49 +7,74 @@ extension Color {
         self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255,
                   blue: Double(hex & 0xFF) / 255)
     }
+
+    /// A colour with light and dark variants, resolved by the view's appearance.
+    /// (The SwiftPM target has no asset catalog, so the palette lives here.)
+    init(light: UInt32, dark: UInt32) {
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            NSColor(Color(hex: appearance.isDark ? dark : light))
+        })
+    }
+
+    /// A fill with a darker variant for Increase Contrast.
+    init(standard: UInt32, highContrast: UInt32) {
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            NSColor(Color(hex: appearance.isHighContrast ? highContrast : standard))
+        })
+    }
+}
+
+extension NSAppearance {
+    var isDark: Bool {
+        bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua])
+            .map { $0 == .darkAqua || $0 == .accessibilityHighContrastDarkAqua } ?? false
+    }
+
+    var isHighContrast: Bool {
+        bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua])
+            .map { $0 == .accessibilityHighContrastAqua || $0 == .accessibilityHighContrastDarkAqua } ?? false
+    }
 }
 
 /// Colours, type and shared pieces from the Mac design boards (MacPlan, MacSeason, MacPlants).
 enum Theme {
-    static let background = Color(hex: 0xF2F2F7)
-    static let card = Color.white
-    static let ink = Color(hex: 0x1C1C1E)
-    static let ink2 = Color(hex: 0x5E5E66)
-    static let ink3 = Color(hex: 0x8E8E96)
-    static let line = Color(hex: 0xE4E4EA)
-    static let field = Color(hex: 0xF2F2F7)
+    static let background = Color(light: 0xF2F2F7, dark: 0x1C1C1E)
+    static let card = Color(light: 0xFFFFFF, dark: 0x2C2C2E)
+    static let ink = Color(light: 0x1C1C1E, dark: 0xF2F2F7)
+    static let ink2 = Color(light: 0x5E5E66, dark: 0xAEAEB4)
+    static let ink3 = Color(light: 0x8E8E96, dark: 0x8A8A92)
+    static let line = Color(light: 0xE4E4EA, dark: 0x3A3A3E)
+    static let field = Color(light: 0xF2F2F7, dark: 0x232325)
 
-    static let sidebar = Color(hex: 0xECEEEA)
-    static let sidebarLine = Color(hex: 0xD5D8D2)
-    static let sidebarInk = Color(hex: 0x4A4A52)
+    static let sidebar = Color(light: 0xECEEEA, dark: 0x232624)
+    static let sidebarLine = Color(light: 0xD5D8D2, dark: 0x3A3E3B)
+    static let sidebarInk = Color(light: 0x4A4A52, dark: 0xC4C6C2)
 
-    static let green = Color(hex: 0x1F7A4D)
-    static let greenDeep = Color(hex: 0x17603C)
-    static let greenSoft = Color(hex: 0xDDEDE3)
-    static let greenRow = Color(hex: 0xEEF6F1)
-    static let warn = Color(hex: 0xFFF4D6)
-    static let warnInk = Color(hex: 0x8A5A00)
+    static let green = Color(light: 0x1F7A4D, dark: 0x3FA86F)
+    static let greenDeep = Color(light: 0x17603C, dark: 0x2F8F5C)
+    static let greenSoft = Color(light: 0xDDEDE3, dark: 0x22402F)
+    static let greenRow = Color(light: 0xEEF6F1, dark: 0x1F3127)
+    static let warn = Color(light: 0xFFF4D6, dark: 0x3D3220)
+    static let warnInk = Color(light: 0x8A5A00, dark: 0xF2C26B)
     static let soil = Color(hex: 0xB88D5A)
     static let sun = Color(hex: 0xF59A0B)
+    /// Text on sun fills and other always-light chips.
+    static let darkInk = Color(hex: 0x1C1C1E)
     static let leaf = green
 
-    // MARK: Sun ramp (hours of direct sun a day)
+    // MARK: Sun scale (hours of direct sun a day; SunScale in GardenKit)
+
+    static let fullSunHours = SunScale.fullSunHours
 
     static func sunFill(_ hours: Double) -> Color {
-        switch hours {
-        case 8.5...: Color(hex: 0xF59A0B)
-        case 6.5..<8.5: Color(hex: 0xF2C54A)
-        case 4.5..<6.5: Color(hex: 0xDCCB8E)
-        case 2.5..<4.5: Color(hex: 0x64718C)
-        default: Color(hex: 0x3A4663)
-        }
+        let step = SunScale.step(hours)
+        return Color(standard: step.fill, highContrast: step.highContrastFill)
     }
 
-    static func sunText(_ hours: Double) -> Color { hours >= 4.5 ? ink : .white }
+    static func sunText(_ hours: Double) -> Color { SunScale.step(hours).lightText ? .white : darkInk }
 
-    static let sunLegend: [(label: String, hours: Double)] = [
-        ("8.5 h +", 9), ("6.5–8.5", 7), ("4.5–6.5", 5), ("2.5–4.5", 3), ("under 2.5", 1),
-    ]
+    /// One swatch per step, lowest first; `hours` is a value inside the step.
+    static let sunLegend: [(label: String, hours: Double)] = SunScale.steps.map { ($0.label, $0.lower + 1) }
 
     // MARK: Height classes
 
@@ -162,7 +188,7 @@ struct PillSegments<Value: Hashable>: View {
                         .background {
                             if on {
                                 RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                    .fill(.white)
+                                    .fill(Theme.card)
                                     .shadow(color: .black.opacity(0.1), radius: 2, y: 1)
                                     .matchedGeometryEffect(id: "pill", in: pill)
                             }
@@ -228,13 +254,16 @@ struct GardenMap<Label: View>: View {
     let beds: [Bed]
     var selected: String?
     var inset: CGFloat = 12
+    /// Area to fit instead of the beds' own extent (for maps that show the surroundings).
+    var bounds: PlanBounds? = nil
     let fill: (Bed) -> Color
     var onTap: ((String) -> Void)?
     @ViewBuilder let label: (Bed, CGFloat) -> Label
 
     var body: some View {
         GeometryReader { geo in
-            let frame = Frame(beds: beds, size: geo.size, inset: inset)
+            let frame = bounds.map { Frame(bounds: $0, size: geo.size, inset: inset) }
+                ?? Frame(beds: beds, size: geo.size, inset: inset)
             ZStack(alignment: .topLeading) {
                 ForEach(beds) { bed in
                     let rect = frame.rect(bed)
@@ -273,6 +302,15 @@ struct GardenMap<Label: View>: View {
         let minU: Double
         let maxV: Double
 
+        init(bounds b: PlanBounds, size: CGSize, inset: CGFloat) {
+            let spanU = max(b.maxU - b.minU, 0.1), spanV = max(b.maxV - b.minV, 0.1)
+            let s = min((size.width - 2 * inset) / spanU, (size.height - 2 * inset) / spanV)
+            scale = max(s, 1)
+            origin = CGPoint(x: (size.width - spanU * scale) / 2, y: (size.height - spanV * scale) / 2)
+            minU = b.minU
+            maxV = b.maxV
+        }
+
         init(beds: [Bed], size: CGSize, inset: CGFloat) {
             var minU = Double.infinity, maxU = -Double.infinity, minV = Double.infinity, maxV = -Double.infinity
             for bed in beds {
@@ -297,6 +335,11 @@ struct GardenMap<Label: View>: View {
             }
         }
 
+        /// Screen point for a bed-frame position in metres.
+        func point(u: Double, v: Double) -> CGPoint {
+            CGPoint(x: origin.x + (u - minU) * scale, y: origin.y + (maxV - v) * scale)
+        }
+
         func rect(_ bed: Bed) -> CGRect {
             let (w, l) = Frame.extent(bed)
             let x = origin.x + (bed.u - w / 2 - minU) * scale
@@ -304,6 +347,11 @@ struct GardenMap<Label: View>: View {
             return CGRect(x: x, y: y, width: w * scale, height: l * scale)
         }
     }
+}
+
+/// A rectangle in the bed frame, metres.
+struct PlanBounds: Equatable, Sendable {
+    var minU: Double, maxU: Double, minV: Double, maxV: Double
 }
 
 extension Bed {

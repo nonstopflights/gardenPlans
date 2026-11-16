@@ -8,7 +8,7 @@ enum Section: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .walk: "Walkthrough"
-        case .plan: "Plan and sun"
+        case .plan: "Sun map"
         case .season: "Season"
         case .plants: "Plants"
         }
@@ -48,7 +48,6 @@ struct ContentView: View {
                 .background(Theme.background)
         }
         .ignoresSafeArea()
-        .preferredColorScheme(.light)
         .tint(Theme.green)
         .onAppear { model.windowUndoManager = undoManager }
         .onChange(of: undoManager) { _, new in model.windowUndoManager = new }
@@ -60,7 +59,7 @@ struct ContentView: View {
                                    description: Text(error))
         } else {
             switch model.section {
-            case .plan: PlanView()
+            case .plan: SunMapView()
             case .season: SeasonView()
             case .plants: PlantsView()
             case .walk: WalkView()
@@ -166,7 +165,7 @@ struct BedSunList: View {
                         .foregroundStyle(Theme.ink)
                         .padding(.horizontal, 10)
                         .frame(height: 34)
-                        .background(on ? .white : .white.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
+                        .background(on ? Theme.card : Theme.card.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(on ? Theme.green : .clear, lineWidth: 1.5))
                         .contentShape(Rectangle())
                     }
@@ -199,7 +198,7 @@ struct FrostCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(Theme.card.opacity(0.7), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func row(_ symbol: String, _ title: String, _ date: String) -> some View {

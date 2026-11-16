@@ -42,7 +42,19 @@ final class GardenModel {
     var section: Section = .plan
     var selectedBed: String? = "A4"
     var selectedPlant: Plant.ID?
-    var monthIndex = 3 // June
+    var monthIndex = 3 { // June
+        // Picking a month moves the date to that month's 15th (the stored figures' day).
+        didSet { if date.month != month { date = SunDate(year: date.year, month: month, day: 15) } }
+    }
+    /// The day the Sun map shows; the 15th of `month` unless a day is picked.
+    var date = SunDate(year: 2026, month: 6, day: 15)
+    /// Sun map: daily totals or the sun at `clock`.
+    var sunMode: SunMode = .daily
+    /// Local clock hours for "At a time" (5:00-21:30).
+    var clock = 14.0
+    var isPlaying = false
+    /// Live sun calculations (ShadowModel) behind the Sun map.
+    let sunMap = SunMapModel()
 
     /// Storage behind the app. Swap in another `GardenRepository` (CloudKit, Supabase)
     /// without touching the screens.
@@ -75,6 +87,7 @@ final class GardenModel {
             let store = try GardenStore(source: (self.repository as? FileRepository).map { DirectoryDataSource(root: $0.root) }
                                         ?? BundledDataSource())
             garden = try store.load()
+            if let garden { sunMap.load(store: store, garden: garden) }
         } catch {
             self.error = String(describing: error)
         }

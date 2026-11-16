@@ -240,3 +240,78 @@ extension Garden {
         }
     }
 }
+
+// MARK: - The plan's surroundings and heat field
+
+extension HeightModel {
+    /// One obstacle group (a tree line, the house, the shed) laid out in the bed frame.
+    public struct Footprint: Sendable, Identifiable {
+        public let id: Int
+        public let group: Group
+        /// Cell centres in the bed frame (u, v), metres.
+        public let cells: [SIMD2<Double>]
+        public let minU: Double, maxU: Double, minV: Double, maxV: Double
+    }
+
+    /// Every group's cells, converted from east/north into the bed frame (u at `uBearingDegrees`).
+    public func footprints(uBearingDegrees: Double = 133) -> [Footprint] {
+        guard let grid = Data(base64Encoded: grp), grid.count == W * H else { return [] }
+        let th = uBearingDegrees * Double.pi / 180
+        let ue = SIMD2(sin(th), cos(th)), ve = SIMD2(sin(th - Double.pi / 2), cos(th - Double.pi / 2))
+        var cells: [Int: [SIMD2<Double>]] = [:]
+        for (c, g) in grid.enumerated() where g != 0 {
+            let i = c / W, j = c % W
+            let en = SIMD2(E0 + (Double(j) + 0.5) * res, N1 - (Double(i) + 0.5) * res)
+            cells[Int(g), default: []].append(SIMD2((en * ue).sum(), (en * ve).sum()))
+        }
+        return cells.keys.sorted().compactMap { id in
+            guard let group = groups[String(id)], let pts = cells[id] else { return nil }
+            let us = pts.map(\.x), vs = pts.map(\.y)
+            return Footprint(id: id, group: group, cells: pts, minU: us.min()!, maxU: us.max()!, minV: vs.min()!, maxV: vs.max()!)
+        }
+    }
+}
+
+/// Sun on a regular grid over the plan, in the bed frame: daily hours, or the sunlit share
+/// at one moment.
+public struct SunField: Sendable, Equatable {
+    public let minU: Double, maxV: Double, res: Double
+    public let cols: Int, rows: Int
+    /// Row-major from the top (largest v) row, west (smallest u) first.
+    public let values: [Double]
+
+    public func value(col: Int, row: Int) -> Double { values[row * cols + col] }
+}
+
+extension ShadowModel {
+    /// Sun over the rectangle u ∈ [minU, maxU], v ∈ [minV, maxV] on a `res` grid at height `z`.
+    /// With `localHours` nil each cell holds daily direct-sun hours (`dailyHours`, every
+    /// `stepMinutes`); otherwise its sunlit fraction at that clock time. Rows run in parallel.
+    public func field(minU: Double, maxU: Double, minV: Double, maxV: Double, res: Double = 0.5,
+                      uBearingDegrees: Double = 133, z: Double = 0.5,
+                      year: Int, month: Int, day: Int, localHours: Double? = nil,
+                      stepMinutes: Double = 10) -> SunField {
+        let cols = max(1, Int(((maxU - minU) / res).rounded(.up))), rows = max(1, Int(((maxV - minV) / res).rounded(.up)))
+        let th = uBearingDegrees * Double.pi / 180
+        let ue = (sin(th), cos(th)), ve = (sin(th - Double.pi / 2), cos(th - Double.pi / 2))
+        let rowsOut = UnsafeMutableBufferPointer<[Double]>.allocate(capacity: rows)
+        rowsOut.initialize(repeating: [])
+        defer { rowsOut.deallocate() }
+        DispatchQueue.concurrentPerform(iterations: rows) { r in
+            let v = maxV - (Double(r) + 0.5) * res
+            let points = (0..<cols).map { c -> SIMD3<Double> in
+                let u = minU + (Double(c) + 0.5) * res
+                return SIMD3(u * ue.0 + v * ve.0, u * ue.1 + v * ve.1, z)
+            }
+            if let t = localHours {
+                let sun = SunEngine.position(utcMilliseconds: SunEngine.utcMilliseconds(year: year, month: month, day: day, localHours: t),
+                                             latitude: latitude, longitude: longitude)
+                let doy = SunEngine.dayOfYear(year: year, month: month, day: day)
+                rowsOut[r] = points.map { sunlit(east: $0.x, north: $0.y, z: $0.z, sun: sun, dayOfYear: doy) }
+            } else {
+                rowsOut[r] = dailyHours(points: points, year: year, month: month, day: day, stepMinutes: stepMinutes).hours
+            }
+        }
+        return SunField(minU: minU, maxV: maxV, res: res, cols: cols, rows: rows, values: rowsOut.flatMap { $0 })
+    }
+}
