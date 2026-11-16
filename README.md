@@ -13,7 +13,7 @@ A raised-bed garden in Willow Street, PA, turned into data: a LiDAR scan, a meas
 | `data/dsm.json` | Height model around the garden at 0.5 m: oaks, back-fence trees, white pines, giant arborvitae, house, shed, greenhouse, borders. Heights are estimates you can change. |
 | `data/beds.json` | Bed centers and sizes in the bed-aligned frame (u → SE along the rows, v → NE). |
 | `data/*.json` | Computed results: sun hours by bed, time-of-day splits, crop-shading matrix, walkthrough terrain. |
-| `scan/` | The Polycam scan, cleaned and compressed: `scene.json` (glTF with embedded geometry) and seven 2048 px WebP textures. |
+| `scan/` | The Polycam scan, cleaned and compressed: `scene.json` (glTF with embedded geometry) and seven 2048 px WebP textures. `scan/original/` (gitignored) holds the full-quality export `11_5_2026.glb` (same geometry, 4096 px JPEGs). From it, `scripts/scan/ortho.py` renders the plan underlay `docs/ortho_hi.webp` (7200 × 3200, same extent as `docs/ortho_uv.png`) and `scripts/scan/to_usdz.py` writes `scan/original/garden_scan.usdz` for RealityKit. Both are re-runnable with `uv run --with …` (see each script). |
 | `scripts/` | The processing pipeline (Python + Node). |
 | `docs/` | Plant list from the Garden Planner, and reference renders. |
 

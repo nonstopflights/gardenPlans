@@ -123,3 +123,21 @@ Built: `GardenPlanView.swift`, `OverviewView.swift`, shared plan layers in `Plan
 - **Fences, path, work area and dimension placements** are constants copied from plan.template.html (`PlanSite`), as they are not in the data files.
 - The "Arborvitae and hydrangea border" label from the template is left out: the height model's "Back arborvitae border" label covers the same row.
 - The Overview's photo folder: `FileRepository.photosFolder` for the files store, else the checkout's `media/photos/`.
+
+## Sharper scan underlay and USDZ scan (2026-11-16)
+
+Source: the original Polycam export `scan/original/11_5_2026.glb` (36 MB, gitignored). Same 7 meshes and 80,205 verts as `scan/scene.json`, no node transforms, 4096 px JPEG textures.
+
+- **`scripts/scan/ortho.py`** renders the GLB straight down in the bed frame (scan x = u, scan −z = v) with a z-buffer on interpolated height (top-most surface wins) and bilinear texture sampling. Output `docs/ortho_hi.webp`: 7200 × 3200 px, 200 px/m (5.1 px/in), 5.8 MB, transparent where there is no scan. Extent u −22…14, v −20…−4, top-left = (u −22, v −4): exactly `PlanScan.extent` and plan.template.html's image, so no placement constants changed. About 20 s.
+- **Alignment:** `--compare docs/ortho_uv.png` downsamples to 1080 × 480 and phase-correlates: best shift (0, 0) px, coverage agreement 99.2 %, mean colour difference 10.8/255. Before/after app screenshots (scan and dimensions on, light and dark) and a bed close-up are in `docs/agents/screens/scan-hi/`; bed outlines sit on the scanned bed rims as before.
+- **GardenPlanView:** `PlanScan.load` prefers `docs/ortho_hi.webp`, then `docs/ortho_uv.png`. The A2 length label ("8′ 0″") moves 0.75 m down its line (`Dimension.labelAlong`) so it no longer touches bed R's label.
+- **`scripts/scan/to_usdz.py`** (usd-core) writes `scan/original/garden_scan.usdz` (gitignored): 38.0 MB, 7 meshes, 128,607 triangles, UsdPreviewSurface with the original 4096 px JPEGs stored unchanged (falls back to 2048 px if over 40 MB). `usdchecker --arkit` passes; RealityKit `Entity(contentsOf:)` loads it in 1.6 s with 7 model entities, bounds x ±22.43, y ±2.92, z ±20.20 m.
+- **Placing the USDZ in WalkScene:** same origin and heights as terrain.json (scan ground beside beds A1–A4 is within 0.05 m of their `g`), so only `orientation = simd_quatf(angle: -43° in radians, axis: [0, 1, 0])` (= `WalkFrame.bedYaw`), position zero. Checked: bed A2's centre lands at world (−12.96, 0, 3.31), the same as `WalkFrame.world(u: -7.22, v: -11.26)`.
+
+### Deviations
+
+- **WebP, not PNG/JPEG,** for `ortho_hi`: the underlay needs transparency (like ortho_uv.png) and an RGBA PNG at this size would be about 40 MB. NSImage reads WebP natively.
+- **Built and screenshotted in a scratch git worktree** at HEAD 77fa30d plus this change, because the working tree had the Phase 5 agent's unfinished Walk/present edits, which did not compile at the time. `swift test` there: 61 tests pass.
+- The packager prints harmless "Failed to resolve reference @0/scan_N.jpg@" warnings; the USDZ contains and resolves all seven textures.
+- The 7200 px image decodes to about 90 MB in memory when the underlay is on. Not profiled.
+- Not wired into the 3D view (as asked). The USDZ was not viewed visually, only loaded and measured.
