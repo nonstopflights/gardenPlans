@@ -78,7 +78,10 @@ struct ContentView: View {
             case .season: SeasonView()
             case .plants: PlantsView()
             case .walk: WalkView()
-            case .overview, .gardenPlan, .journal, .seeds, .photos: SectionPlaceholder(section: model.section)
+            case .journal: JournalView()
+            case .seeds: SeedLibraryView()
+            case .photos: PhotosView()
+            case .overview, .gardenPlan: SectionPlaceholder(section: model.section)
             }
         }
     }
@@ -129,7 +132,8 @@ struct Sidebar: View {
     private func badge(_ section: GardenSection) -> Int {
         switch section {
         case .plants: model.plants.count
-        // Journal and seed counts arrive with their GardenKit types (S3, S4).
+        case .journal: model.journal.count
+        case .seeds: model.seeds.count
         default: 0
         }
     }

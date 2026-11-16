@@ -86,3 +86,22 @@ Screenshots at 1440 × 900:
   - `GARDEN_WINDOW_SIZE=WxH`
   - `GARDEN_SNAPSHOT_DELAY=40`
   - `GARDEN_APPEARANCE=dark|light`
+
+## Phase 8 S3–S5: Seed library, Journal, Photos (2026-11-16)
+
+Built: `SeedLibraryView.swift`, `JournalView.swift`, `PhotosView.swift`, editing in `LibraryModel.swift`. Sidebar badges show seed and entry counts. Screenshots (light and dark, 1440x900) are in `docs/agents/screens/s3-s5/`.
+
+- **Seed library:** sortable `Table` (crop, variety, family, height, status, photo count), toolbar search, status filter (All / On hand / Wanted / Used up), Add Seed, Delete (key, context menu, inspector). The 340 pt right column edits the packet (autosave, undo coalesced per field) and shows its photos, with "Show in Photos".
+- **What fits where now reads the seed library** (`Garden.seedFits`, new additive GardenKit helper in `SeedFits.swift`, tests in `SeedFitsTests.swift`). Families come from seeds on hand or wanted; used-up packets are left out; varieties list only seeds on hand. **Beans now appear** (all bean seeds are "want"), with "None on hand · wanted". Height is the tallest of the family's seeds and placed plants.
+- **Journal:** entries newest first, bed filter, New Entry (⇧⌘N). A new entry is a **draft held in the model** (`journalDraft`) and joins journal.json only on "Save entry" (⌘S while the draft shows); Discard drops it. Saved entries edit in place with autosave/undo. Photos attach by importing files or choosing existing photos. The Sun map inspector's "Journal entry" button and "New journal entry" menu item now open a draft for the selected bed.
+- **Photos:** grid grouped by day; filters "Your photos / Catalog / All" (catalog = has `source`), bed and seed. Import… (⇧⌘I, file panel) or drag files onto the grid: files are copied into `media/photos/` as `{id}.{ext}` and appended to photos.json in one undo step; the date comes from EXIF, else file creation date. The current bed/seed filter is applied to imports. Space toggles Quick Look (arrows move); double-click also opens it. Inspector edits caption, date, bed, seed.
+
+### Deviations
+
+- **GardenMacApp.swift model generalised:** one `commit(plants:planting:seeds:journal:photos:)` path, one undo snapshot of all five files, a dirty set per file; save retries files whose validation depends on another file still pending. New state: `selectedSeed`, `selectedEntry`, `journalDraft`, `journalBed`, `photosFilter`.
+- **Removing a photo keeps its file** in media/photos/ so Undo works; it is removed from photos.json and any entry's `photos`. Deleting a seed clears that seed from plants, photos and entries (one undo step).
+- **Server storage:** photo files always go to the checkout's `media/photos/` (no upload path yet).
+- **Seed library uses SwiftUI `Table`**, not the Plants screen's custom card list, for built-in sorting and multi-select.
+- **Right columns are plain 320/340 pt columns**, not `.inspector`, like the Sun map.
+- The own-photo data has no beds yet, so the bed filter on "Your photos" is empty until photos are tagged.
+- Commits S3 and S4 don't build alone (the views share `PhotosView.swift` helpers and ContentView routes all three); the S5 commit builds.
