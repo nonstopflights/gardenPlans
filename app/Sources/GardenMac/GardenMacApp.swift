@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated {
             WalkSnapshot.runIfRequested()
             WindowSnapshot.runIfRequested()
+            WalkMovie.runIfRequested()
         }
     }
 

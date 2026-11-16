@@ -11,6 +11,8 @@ final class WalkState {
     var date: Date = WalkState.midsummer
     var hours: Double = 14
     var playing = false
+    /// Day-movie export progress (0…1) while one renders.
+    var exportProgress: Double?
     var shadows = true
     var sunLayer = true
     var labels = true
@@ -232,6 +234,7 @@ struct WalkStage: View {
                 } else if !model.presenting {
                     chrome
                 }
+                if let p = state.exportProgress { exportBadge(p) }
             }
         }
         .onAppear { state.reduceMotion = reduceMotion; installMonitors(); launchMode(); handle(model.walkRequest) }
@@ -569,7 +572,7 @@ private struct LayerToggle: View {
 }
 
 /// The sky behind the scene, following the sun from night blue through dawn to day.
-private struct Sky: View {
+struct Sky: View {
     let altitude: Double
 
     var body: some View {
@@ -577,7 +580,20 @@ private struct Sky: View {
         LinearGradient(colors: [top, horizon], startPoint: .top, endPoint: .bottom)
     }
 
+    /// One flat colour for an offscreen render's background: the midpoint of the gradient.
+    static func cgColour(_ alt: Double) -> CGColor {
+        let (top, horizon) = rgb(alt)
+        let m = (top + horizon) / 2 / 255
+        return CGColor(srgbRed: m.x, green: m.y, blue: m.z, alpha: 1)
+    }
+
     static func colours(_ alt: Double) -> (Color, Color) {
+        let (top, horizon) = rgb(alt)
+        func c(_ v: SIMD3<Double>) -> Color { Color(.sRGB, red: v.x / 255, green: v.y / 255, blue: v.z / 255) }
+        return (c(top), c(horizon))
+    }
+
+    private static func rgb(_ alt: Double) -> (SIMD3<Double>, SIMD3<Double>) {
         let night = (top: SIMD3<Double>(0x3A, 0x46, 0x63), horizon: SIMD3<Double>(0x5A, 0x63, 0x80))
         let low = (top: SIMD3<Double>(0x8F, 0xA8, 0xC8), horizon: SIMD3<Double>(0xF7, 0xB2, 0x7A))
         let day = (top: SIMD3<Double>(0x9C, 0xCB, 0xEC), horizon: SIMD3<Double>(0xC6, 0xDD, 0xEA))
@@ -590,8 +606,7 @@ private struct Sky: View {
             let t = (alt - 4) / 16
             top = mix(low.top, day.top, t); horizon = mix(low.horizon, day.horizon, t)
         }
-        func c(_ v: SIMD3<Double>) -> Color { Color(.sRGB, red: v.x / 255, green: v.y / 255, blue: v.z / 255) }
-        return (c(top), c(horizon))
+        return (top, horizon)
     }
 }
 

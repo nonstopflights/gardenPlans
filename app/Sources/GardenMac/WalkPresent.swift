@@ -292,7 +292,36 @@ extension WalkStage {
         state.showSweepDay()
     }
 
-    func exportMovie() {}
+    /// Sunrise to sunset of the day shown, from the current camera, with the layers and crops
+    /// on screen, as a movie (WalkMovie). Works whether or not Reduce Motion is on: nothing plays
+    /// in the window while it renders.
+    func exportMovie() {
+        guard state.exportProgress == nil, let garden = model.garden else { return }
+        let (y, m, d) = state.ymd
+        var s = WalkMovie.Settings()
+        s.year = y; s.month = m; s.day = d
+        s.orbit = state.orbit
+        s.shadows = state.shadows
+        s.heights = state.heights(garden, season: plantSeason)
+        if state.sunLayer { s.soil = bedHours().mapValues { Theme.sunHex($0) } }
+        let st = state
+        WalkMovie.export(s, site: garden.site) { st.exportProgress = $0 }
+    }
+
+    func exportBadge(_ progress: Double) -> some View {
+        VStack {
+            Spacer()
+            HStack(spacing: 10) {
+                ProgressView(value: progress).frame(width: 160)
+                Text("Saving movie… \(Int(progress * 100))%").monospacedDigit()
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(.regularMaterial, in: Capsule())
+            .padding(.bottom, 24)
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+    }
 
     // MARK: Cards
 
