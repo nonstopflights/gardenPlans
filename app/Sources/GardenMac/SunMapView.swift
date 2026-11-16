@@ -305,16 +305,16 @@ struct SunPlan: View {
         GeometryReader { geo in
             let frame = GardenMap<EmptyView>.Frame(bounds: bounds, size: geo.size, inset: inset)
             ZStack(alignment: .topLeading) {
-                surroundings(frame)
+                PlanSurroundings(footprints: model.sunMap.footprints, frame: frame)
                 fieldLayer(frame, field: model.sunMode == .atTime ? moment.map { HeatField($0.field) } : dayField, atTime: model.sunMode == .atTime)
                     .animation(.easeInOut(duration: 0.35), value: model.date)
-                labels(frame)
+                PlanSurroundingLabels(footprints: model.sunMap.footprints, frame: frame, bounds: bounds, units: units)
                 GardenMap(beds: model.beds, selected: model.selectedBed, inset: inset, bounds: bounds,
                           fill: { fill($0, moment: moment) },
                           onTap: { id in withAnimation(.snappy) { model.selectedBed = id } }) { bed, scale in
                     bedLabel(bed, scale: scale, moment: moment)
                 }
-                northArrow
+                PlanNorthArrow(up: model.site?.bedFrame.vBearingDegrees ?? 43)
                     .position(x: geo.size.width - 34, y: 34)
             }
             .clipped()
@@ -353,63 +353,6 @@ struct SunPlan: View {
             : "Bed \(bed.id), \(Theme.monthName(model.month)), \(SunFormat.hours(h)) hours")
     }
 
-    /// Trees, buildings and hedges from the height model: buildings and glass as outlines,
-    /// evergreen hedges as rows of circles, tree canopy as a soft fill.
-    private func surroundings(_ frame: GardenMap<EmptyView>.Frame) -> some View {
-        let prints = model.sunMap.footprints
-        return Canvas { ctx, _ in
-            let s = frame.scale, cell = SunMapModel.fieldResolution * s
-            for p in prints {
-                switch p.group.kind {
-                case .solid, .glass:
-                    let a = frame.point(u: p.minU, v: p.maxV), b = frame.point(u: p.maxU, v: p.minV)
-                    let rect = CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)
-                    ctx.fill(Path(rect), with: .color(p.group.kind == .glass ? Theme.greenSoft.opacity(0.6) : Theme.card))
-                    ctx.stroke(Path(rect), with: .color(Theme.ink3), lineWidth: 1)
-                case .evergreen where p.maxU - p.minU < 1.5 || p.maxV - p.minV < 1.5:
-                    // A hedge or border row: one circle every ~1.3 m along it.
-                    var placed: [SIMD2<Double>] = []
-                    for c in p.cells.sorted(by: { $0.x + $0.y < $1.x + $1.y }) where !placed.contains(where: { simd_distance($0, c) < 1.3 }) {
-                        placed.append(c)
-                    }
-                    for c in placed {
-                        let pt = frame.point(u: c.x, v: c.y), r = 0.55 * s
-                        let circle = Path(ellipseIn: CGRect(x: pt.x - r, y: pt.y - r, width: 2 * r, height: 2 * r))
-                        ctx.fill(circle, with: .color(Theme.greenSoft))
-                        ctx.stroke(circle, with: .color(Theme.green.opacity(0.5)), lineWidth: 1)
-                    }
-                default:
-                    var path = Path()
-                    for c in p.cells {
-                        let pt = frame.point(u: c.x, v: c.y)
-                        path.addRect(CGRect(x: pt.x - cell / 2, y: pt.y - cell / 2, width: cell + 0.5, height: cell + 0.5))
-                    }
-                    ctx.fill(path, with: .color(Theme.ink3.opacity(p.group.kind == .evergreen ? 0.16 : 0.1)))
-                }
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func labels(_ frame: GardenMap<EmptyView>.Frame) -> some View {
-        GeometryReader { geo in
-            // Name the big things only: trees and buildings, not hedges, shrubs or bins.
-            ForEach(model.sunMap.footprints.filter { $0.group.top >= 2.5 && $0.maxU - $0.minU >= 2 }) { p in
-                let solid = p.group.kind == .solid || p.group.kind == .glass
-                let u = min(max((p.minU + p.maxU) / 2, bounds.minU + 2), bounds.maxU - 2)
-                let v = solid ? (p.minV + p.maxV) / 2 : min(max(p.maxV, bounds.minV + 0.6), bounds.maxV - 0.6)
-                let pt = frame.point(u: u, v: v)
-                Text(solid && p.maxU - p.minU < 6 ? p.group.name : "\(p.group.name) · \(units.format(metres: p.group.top))")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(Theme.ink2)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .position(x: min(max(pt.x, 70), geo.size.width - 70), y: pt.y)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
     private func fieldLayer(_ frame: GardenMap<EmptyView>.Frame, field: HeatField?, atTime: Bool) -> some View {
         Canvas { ctx, _ in
             guard let field else { return }
@@ -428,20 +371,6 @@ struct SunPlan: View {
         .opacity(field == nil ? 0 : (atTime ? 0.35 : 0.45))
         .animation(.easeInOut(duration: 0.35), value: field == nil)
         .accessibilityHidden(true)
-    }
-
-    private var northArrow: some View {
-        let up = model.site?.bedFrame.vBearingDegrees ?? 43
-        return VStack(spacing: 0) {
-            Text("N").font(.system(size: 9, weight: .bold)).foregroundStyle(Color(hex: 0xE11D48))
-            Image(systemName: "location.north.fill").font(.system(size: 16)).foregroundStyle(Theme.ink)
-        }
-        .rotationEffect(.degrees(-up))
-        .frame(width: 48, height: 48)
-        .background(Theme.card, in: Circle())
-        .overlay(Circle().stroke(Theme.line))
-        .accessibilityElement()
-        .accessibilityLabel("North is \(Int(up)) degrees left of up")
     }
 }
 
