@@ -46,7 +46,11 @@ extension Garden {
 
 // MARK: - Crop-shade what-if
 
-/// What a tall crop in one bed does to the others, from cropshade.json (June hours).
+/// What a 6 ft crop filling one bed does to the others, from cropshade.json.
+///
+/// cropshade.json is keyed by *month* (6 = June 15, 8 = August 15; see
+/// scripts/sun/cropshade.js), not by crop height: every entry is a 6 ft crop (top 7.5 ft above
+/// the ground) filling the whole bed.
 public struct CropWhatIf: Sendable, Equatable {
     public struct Change: Sendable, Equatable {
         public let bed: String
@@ -55,8 +59,10 @@ public struct CropWhatIf: Sendable, Equatable {
         public var loss: Double { before - after }
     }
 
+    public static let cropFeet = 6
+
     public let bed: String
-    public let feet: Int
+    public let month: Int
     /// Beds that lose sun, largest loss first.
     public let changes: [Change]
 
@@ -71,14 +77,17 @@ public struct CropWhatIf: Sendable, Equatable {
 }
 
 extension CropShade {
-    /// Put a `feet`-tall crop in `bed`: each neighbour loses its cropshade.json hours, never
-    /// going below zero. `hours` are the beds' June hours.
-    public func whatIf(cropIn bed: String, feet: Int = 6, hours: [String: Double]) -> CropWhatIf {
-        let changes = losses(cropIn: bed, feet: feet).compactMap { loss -> CropWhatIf.Change? in
+    /// Months cropshade.json covers (its top-level keys).
+    public var months: [Int] { heights }
+
+    /// Put a 6 ft crop in `bed`: each neighbour loses its cropshade.json hours for `month`,
+    /// never going below zero. `hours` are the beds' stored hours for that month.
+    public func whatIf(cropIn bed: String, month: Int = 6, hours: [String: Double]) -> CropWhatIf {
+        let changes = losses(cropIn: bed, feet: month).compactMap { loss -> CropWhatIf.Change? in
             guard loss.bed != bed, loss.hours > 0, let before = hours[loss.bed] else { return nil }
             return .init(bed: loss.bed, before: before, after: max(0, before - loss.hours))
         }
-        return CropWhatIf(bed: bed, feet: feet, changes: changes.sorted { $0.loss > $1.loss })
+        return CropWhatIf(bed: bed, month: month, changes: changes.sorted { $0.loss > $1.loss })
     }
 }
 

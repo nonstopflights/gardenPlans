@@ -57,8 +57,8 @@ import Testing
 
     @Test func whatIfUsesCropShadeHours() throws {
         let june = garden.hours(month: 6)
-        let w = garden.cropShade.whatIf(cropIn: "A3", feet: 6, hours: june)
-        // cropshade.json: a 6 ft crop in A3 takes 1.72 h from B2, 0.49 from A2, 0.18 from B3, 0.09 from A4.
+        let w = garden.cropShade.whatIf(cropIn: "A3", month: 6, hours: june)
+        // cropshade.json, June: a 6 ft crop in A3 takes 1.72 h from B2, 0.49 from A2, 0.18 from B3, 0.09 from A4.
         #expect(w.changes.map(\.bed) == ["B2", "A2", "B3", "A4"])
         let b2 = try #require(w.changes.first)
         #expect(abs(b2.loss - 1.72) < 1e-9)
@@ -67,10 +67,14 @@ import Testing
         let after = w.apply(to: june)
         #expect(after["A3"] == june["A3"] && after["A6"] == june["A6"])
         #expect(garden.cropShade.whatIf(cropIn: "B1", hours: june).changes.isEmpty)
+        // August is the other month in the file; A3 then costs A2 more (1.42 h).
+        let aug = garden.cropShade.whatIf(cropIn: "A3", month: 8, hours: garden.hours(month: 8))
+        #expect(aug.month == 8 && aug.changes.first { $0.bed == "A2" }.map { abs($0.loss - 1.42) < 1e-9 } == true)
+        #expect(garden.cropShade.months == [6, 8])
     }
 
     @Test func whatIfNeverGoesBelowZero() {
-        let w = garden.cropShade.whatIf(cropIn: "A4", feet: 6, hours: ["B3": 1.0, "A3": 5])
+        let w = garden.cropShade.whatIf(cropIn: "A4", month: 6, hours: ["B3": 1.0, "A3": 5])
         #expect(w.changes.first { $0.bed == "B3" }?.after == 0)
         #expect(w.changes.first { $0.bed == "B3" }?.loss == 1)
     }
