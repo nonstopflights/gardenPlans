@@ -506,3 +506,149 @@
     color: var(--muted);
   }
 }
+
+/* ---------- plants ---------- */
+
+.plants-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 20px;
+  align-items: start;
+}
+
+.plant-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.plant-toolbar .search {
+  flex: 1 1 200px;
+}
+
+.plant-toolbar .field select {
+  min-width: 130px;
+}
+
+.plant-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.plant-table th,
+.plant-table td {
+  padding: 0 8px;
+  height: 48px;
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+
+.plant-table thead th {
+  height: 36px;
+  border-top: none;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.plant-table .num {
+  font-variant-numeric: tabular-nums;
+}
+
+.plant-table tr.current {
+  background: var(--accent-soft);
+}
+
+.row-button {
+  min-height: 44px;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.row-button:hover {
+  color: var(--accent);
+}
+
+.plant-editor {
+  position: sticky;
+  top: 84px;
+}
+
+.plant-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.plant-form .wide {
+  grid-column: 1 / -1;
+}
+
+.plant-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.button.danger-outline {
+  color: var(--danger);
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.dialog {
+  width: min(380px, 100%);
+  display: grid;
+  gap: 8px;
+}
+
+.dialog p {
+  margin: 0;
+}
+
+@media (max-width: 1100px) {
+  .plants-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plant-editor {
+    position: static;
+  }
+}
+
+@media (max-width: 767px) {
+  .plant-table .opt {
+    display: none;
+  }
+
+  .plant-toolbar .field select {
+    min-width: 0;
+  }
+
+  .plant-toolbar .field {
+    flex: 1 1 40%;
+  }
+
+  .plant-toolbar .button {
+    flex: 1 1 100%;
+  }
+}

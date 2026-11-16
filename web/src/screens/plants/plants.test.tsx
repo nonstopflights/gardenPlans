@@ -1,0 +1,127 @@
+import { describe, expect, it, vi } from 'vitest'
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Plants } from '../Plants'
+import { fileApi, filePlants, loadedStore } from '../../test/store'
+import { ApiError } from '../../store/api'
+import { renderScreen } from '../../test/render'
+
+async function show() {
+  const store = await loadedStore()
+  const edit = vi.spyOn(store, 'editPlants')
+  renderScreen(<Plants />, { store, route: '/plants' })
+  return { store, edit, user: userEvent.setup() }
+}
+
+const table = () => screen.getByRole('table', { name: 'Plants' })
+const bodyRows = () => within(table()).getAllByRole('row').slice(1)
+const field = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement
+
+describe('Plants', () => {
+  it('lists every plant from the data', async () => {
+    await show()
+    expect(bodyRows()).toHaveLength(filePlants.length)
+    expect(within(table()).getByRole('button', { name: 'Kale Premier Blend' })).toBeTruthy()
+  })
+
+  it('searches by name, variety or family', async () => {
+    const { user } = await show()
+    await user.type(screen.getByRole('searchbox', { name: 'Search plants' }), 'tomato')
+    expect(bodyRows()).toHaveLength(5)
+  })
+
+  it('filters by bed and by family', async () => {
+    const { user } = await show()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Bed' }), 'B3')
+    expect(bodyRows()).toHaveLength(4)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Bed' }), '')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Family' }), 'brassica')
+    expect(bodyRows().length).toBe(filePlants.filter(p => p.family === 'brassica').length)
+  })
+
+  it('opens a plant in the editor', async () => {
+    const { user } = await show()
+    await user.click(within(table()).getByRole('button', { name: 'Kale Premier Blend' }))
+    const editor = screen.getByRole('region', { name: 'Plant editor' })
+    expect(within(editor).getByRole('heading', { name: 'Kale Premier Blend' })).toBeTruthy()
+    expect(field('Id').value).toBe('kale-premier-blend')
+    expect((screen.getByRole('combobox', { name: 'Bed of this plant' }) as HTMLSelectElement).value).toBe('A3')
+  })
+
+  it('edits a name on blur as one edit', async () => {
+    const { store, edit, user } = await show()
+    await user.click(within(table()).getByRole('button', { name: 'Kale Premier Blend' }))
+    await user.clear(field('Name'))
+    await user.type(field('Name'), 'Collards')
+    expect(edit).not.toHaveBeenCalled()
+    await user.tab()
+    expect(edit).toHaveBeenCalledTimes(1)
+    expect(store.getState().plants.find(p => p.id === 'kale-premier-blend')!.name).toBe('Collards')
+  })
+
+  it('Add creates "New plant" in the filtered bed and opens it', async () => {
+    const { store, user } = await show()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Bed' }), 'B3')
+    await user.click(screen.getByRole('button', { name: 'Add plant' }))
+    const added = store.getState().plants.at(-1)!
+    expect(added).toMatchObject({ id: 'new-plant', name: 'New plant', tray: 1, bed: 'B3', season: 'spring' })
+    expect(bodyRows()).toHaveLength(5)
+    expect(field('Name').value).toBe('New plant')
+  })
+
+  it('Add without a bed filter uses A1', async () => {
+    const { store, user } = await show()
+    await user.click(screen.getByRole('button', { name: 'Add plant' }))
+    expect(store.getState().plants.at(-1)!.bed).toBe('A1')
+  })
+
+  it('Duplicate copies the plant with a -2 id', async () => {
+    const { store, user } = await show()
+    await user.click(within(table()).getByRole('button', { name: 'Kale Premier Blend' }))
+    await user.click(screen.getByRole('button', { name: 'Duplicate' }))
+    const plants = store.getState().plants
+    expect(plants).toHaveLength(filePlants.length + 1)
+    const i = plants.findIndex(p => p.id === 'kale-premier-blend')
+    expect(plants[i + 1]).toMatchObject({ id: 'kale-premier-blend-2', name: 'Kale', variety: 'Premier Blend' })
+    expect(field('Id').value).toBe('kale-premier-blend-2')
+  })
+
+  it('Delete asks first and removes on confirm', async () => {
+    const { store, user } = await show()
+    await user.click(within(table()).getByRole('button', { name: 'Kale Premier Blend' }))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Delete Kale Premier Blend?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(store.getState().plants).toHaveLength(filePlants.length)
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+    expect(store.getState().plants.some(p => p.id === 'kale-premier-blend')).toBe(false)
+    expect(bodyRows()).toHaveLength(filePlants.length - 1)
+    expect(screen.queryByRole('region', { name: 'Plant editor' })).toBeNull()
+  })
+
+  it('shows the validator message for a duplicate id on the id field', async () => {
+    const { store, user } = await show()
+    await user.click(within(table()).getByRole('button', { name: 'Kale Premier Blend' }))
+    await user.clear(field('Id'))
+    await user.type(field('Id'), 'lettuce-mesclun{Enter}')
+    expect(store.getState().status).toEqual({ kind: 'invalid', message: 'Two plants share the id lettuce-mesclun' })
+    expect(field('Id').getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText('Two plants share the id lettuce-mesclun')).toBeTruthy()
+  })
+
+  it('turns editing off while offline', async () => {
+    const api = fileApi()
+    api.getPlants = async () => {
+      throw new ApiError(0)
+    }
+    const store = await loadedStore(api)
+    renderScreen(<Plants />, { store, route: '/plants' })
+    const user = userEvent.setup()
+    expect((screen.getByRole('button', { name: 'Add plant' }) as HTMLButtonElement).disabled).toBe(true)
+    await user.click(within(table()).getByRole('button', { name: 'Kale Premier Blend' }))
+    expect(field('Name').disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Delete' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
