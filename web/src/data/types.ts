@@ -1,0 +1,76 @@
+export type Season = 'spring' | 'summer' | 'fall'
+export type Height = 'tall' | 'medium' | 'short'
+
+export const SEASONS: readonly Season[] = ['spring', 'summer', 'fall']
+
+/** Mirrors data/site.json. */
+export interface Site {
+  name: string
+  place: string
+  latitude: number
+  longitude: number
+  timeZone: string
+  frost: { lastSpring: string; firstFall: string }
+  bedFrame: { uBearingDegrees: number; vBearingDegrees: number; units: string; note?: string }
+  months: number[]
+}
+
+/** A bed in the bed-aligned u/v frame: rectangles have L and W, the round bed has d. */
+export interface Bed {
+  id: string
+  u: number
+  v: number
+  L?: number
+  W?: number
+  d?: number
+}
+
+export interface Plant {
+  id: string
+  name: string
+  variety: string
+  family: string
+  tray: number | null
+  height: Height
+  seedsReady: boolean
+  bed: string
+  season: Season
+  /** Seed library id (contract 1.3.0, optional). */
+  seed?: string
+  notes?: string
+}
+
+export type Slot = { crop: string; note?: string } | { resting: true; note?: string }
+
+export interface BedPlan {
+  id: string
+  height: Height
+  spring: Slot
+  summer: Slot
+  fall: Slot
+}
+
+export interface Planting {
+  year: number
+  seasons: Season[]
+  beds: BedPlan[]
+}
+
+/** Direct sun in one bed for one month: total hours, the five time-of-day bins, sun az/alt at noon. */
+export interface MonthSun {
+  tot: number
+  bins: [number, number, number, number, number]
+  az: number
+  alt: number
+}
+
+export interface StaticData {
+  site: Site
+  beds: Bed[]
+  /** Sun hours per day by bed, then by month number ("3".."10"). From bed_results.json[bed].monthly. */
+  monthly: Record<string, Record<string, number>>
+  /** direction.json: bed → month number → time-of-day split. */
+  direction: Record<string, Record<string, MonthSun>>
+  plants: Plant[]
+  planting: Planting
+}
