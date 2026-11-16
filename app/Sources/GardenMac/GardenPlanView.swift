@@ -41,7 +41,7 @@ struct GardenPlanView: View {
                     Label("Scan underlay", systemImage: "square.3.layers.3d.down.right")
                 }
                 .disabled(scan == nil)
-                .help(scan == nil ? "The scan image (docs/ortho_uv.png) was not found" : "Show the LiDAR scan under the plan")
+                .help(scan == nil ? "The scan image (docs/ortho_hi.webp or docs/ortho_uv.png) was not found" : "Show the LiDAR scan under the plan")
                 Toggle(isOn: $showDimensions) {
                     Label("Dimensions", systemImage: "ruler")
                 }
@@ -201,8 +201,8 @@ struct GardenPlanDrawing: View {
             ForEach(dims) { d in
                 let dx = d.u2 - d.u1, dy = d.v2 - d.v1, len = max(hypot(dx, dy), 1e-6), nx = -dy / len, ny = dx / len
                 let sg: Double = d.offset < 0 ? -1 : 1, gap = 0.42
-                let pt = frame.point(u: (d.u1 + d.u2) / 2 + nx * d.offset + sg * nx * gap,
-                                     v: (d.v1 + d.v2) / 2 + ny * d.offset + sg * ny * gap)
+                let pt = frame.point(u: (d.u1 + d.u2) / 2 + nx * d.offset + sg * nx * gap + dx / len * d.labelAlong,
+                                     v: (d.v1 + d.v2) / 2 + ny * d.offset + sg * ny * gap + dy / len * d.labelAlong)
                 Text(d.label(units))
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .foregroundStyle(Theme.ink)
@@ -351,6 +351,8 @@ enum PlanSite {
         let offset: Double
         let length: Double
         var suffix = ""
+        /// Moves the label along the line from its midpoint, metres.
+        var labelAlong = 0.0
         func label(_ units: LengthUnit) -> String { units.planLength(length) + suffix }
     }
 
@@ -371,7 +373,7 @@ enum PlanSite {
             out.append(Dimension(id: 2, u1: a2.u - a2.w / 2, v1: a2.v + a2.l / 2, u2: a2.u + a2.w / 2, v2: a2.v + a2.l / 2,
                                  offset: 0.55, length: a2.w))
             out.append(Dimension(id: 3, u1: a2.u - a2.w / 2, v1: a2.v - a2.l / 2, u2: a2.u - a2.w / 2, v2: a2.v + a2.l / 2,
-                                 offset: 0.3, length: a2.l))
+                                 offset: 0.3, length: a2.l, labelAlong: -0.75))  // clear of bed R's label
         }
         if let a3 = rect("A3"), let a4 = rect("A4") {
             let u1 = a3.u + a3.w / 2, u2 = a4.u - a4.w / 2, v = a3.v + a3.l / 2
@@ -393,8 +395,11 @@ enum PlanSite {
     }
 }
 
-/// The scan rendered from above in the bed frame (docs/ortho_uv.png, as plan.template.html
-/// embeds it). Read from the checkout, beside the data folder; not bundled.
+/// The scan rendered from above in the bed frame, u to the right and v up, over `extent`
+/// (the same placement as plan.template.html). Prefers docs/ortho_hi.webp (7200 × 3200,
+/// 200 px/m, rendered from the original Polycam GLB by scripts/scan/ortho.py) and falls
+/// back to the older 1080 × 480 docs/ortho_uv.png. Read from the checkout, beside the data
+/// folder; not bundled.
 enum PlanScan {
     static let extent = PlanBounds(minU: -22, maxU: 14, minV: -20, maxV: -4)
 
@@ -404,7 +409,9 @@ enum PlanScan {
             .deletingLastPathComponent().deletingLastPathComponent()
         let roots = [dataRoot?.deletingLastPathComponent(), checkout].compactMap { $0 }
         for root in roots {
-            if let image = NSImage(contentsOf: root.appending(path: "docs/ortho_uv.png")) { return image }
+            for name in ["docs/ortho_hi.webp", "docs/ortho_uv.png"] {
+                if let image = NSImage(contentsOf: root.appending(path: name)) { return image }
+            }
         }
         return nil
     }
