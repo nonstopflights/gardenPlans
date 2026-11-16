@@ -83,6 +83,10 @@ final class GardenModel {
     /// Local clock hours for "At a time" (5:00-21:30).
     var clock = 14.0
     var isPlaying = false
+    /// Phase 5 Present mode: full screen, sidebar and toolbar hidden, the walkthrough only.
+    var presenting = false
+    /// A walkthrough command from the menu bar, handled (and cleared) by the walkthrough.
+    var walkRequest: WalkRequest?
     /// Live sun calculations (ShadowModel) behind the Sun map.
     let sunMap = SunMapModel()
 

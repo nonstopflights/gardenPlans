@@ -14,7 +14,6 @@ final class WalkState {
     var shadows = true
     var sunLayer = true
     var labels = true
-    var present = false
     var orbit: Orbit
     var goal: Orbit?
     var shot: Shot? = .overview
@@ -115,16 +114,17 @@ struct WalkView: View {
 }
 
 /// The 3D view with its overlays.
-private struct WalkStage: View {
-    @Environment(GardenModel.self) private var model
+struct WalkStage: View {
+    @Environment(GardenModel.self) var model
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     let scene: WalkScene
     @Bindable var state: WalkState
     let site: SiteInfo
     @State private var scrollMonitor: Any?
     @State private var keyMonitor: Any?
 
-    private var sun: SunEngine.Position { state.sun(site) }
-    private var day: SunEngine.Day { state.day(site) }
+    var sun: SunEngine.Position { state.sun(site) }
+    var day: SunEngine.Day { state.day(site) }
     /// Month for the sun-hours layer: the picked date's month, held to March–October.
     private var layerMonth: Int { min(max(state.ymd.1, 3), 10) }
 
@@ -142,14 +142,14 @@ private struct WalkStage: View {
                         if case .active = phase { state.hovering = true } else { state.hovering = false }
                     }
                 if state.labels { labels(size: geo.size).allowsHitTesting(false) }
-                if state.present {
-                    presentCaption
+                if model.presenting {
+                    presentOverlay
                 } else {
                     chrome
                 }
             }
         }
-        .onAppear { installMonitors() }
+        .onAppear { installMonitors(); launchMode() }
         .onDisappear { removeMonitors() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("3D walkthrough of the garden")
@@ -232,8 +232,10 @@ private struct WalkStage: View {
             guard model.section == .walk, event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
                   !(NSApp.keyWindow?.firstResponder is NSText) else { return event }
             switch event.keyCode {
-            case 49: state.playing.toggle(); return nil // space
-            case 53 where state.present: withAnimation { state.present = false }; return nil // esc
+            case 49: togglePlay(); return nil // space
+            case 53 where model.presenting: endPresenting(); return nil // esc
+            case 123 where model.presenting: stepPreset(-1); return nil // ←
+            case 124 where model.presenting: stepPreset(1); return nil // →
             default: return event
             }
         }
@@ -312,12 +314,12 @@ private struct WalkStage: View {
             }
             Spacer(minLength: 12)
             Button {
-                withAnimation(.snappy) { state.present = true }
+                withAnimation(.snappy) { model.presenting = true }
             } label: {
                 Label("Present", systemImage: "play.rectangle")
             }
             .buttonStyle(GreenButtonStyle())
-            .help("Hide the panels (Esc to come back)")
+            .help("Full screen with a large clock (⌥⌘P; Esc to come back)")
         }
         .padding(.horizontal, 18).padding(.vertical, 14)
         .frame(maxWidth: 560)
@@ -431,48 +433,15 @@ private struct WalkStage: View {
         .shadow(color: .black.opacity(0.1), radius: 14, y: 6)
     }
 
-    private var presentCaption: some View {
-        VStack {
-            Spacer()
-            HStack(spacing: 14) {
-                Button { state.playing.toggle() } label: {
-                    Image(systemName: state.playing ? "pause.fill" : "play.fill")
-                        .font(.system(size: 13, weight: .bold))
-                        .frame(width: 32, height: 32)
-                        .foregroundStyle(.white)
-                        .background(.white.opacity(0.25), in: Circle())
-                }
-                .buttonStyle(.plain)
-                Text("\(state.date.formatted(.dateTime.month(.wide).day())) · \(clock(state.hours))")
-                    .font(.system(size: 18, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                Button { withAnimation(.snappy) { state.present = false } } label: {
-                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.8))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Leave present mode")
-            }
-            .padding(.horizontal, 18).padding(.vertical, 10)
-            .background(.black.opacity(0.35), in: Capsule())
-            .padding(.bottom, 28)
-        }
-        .transition(.opacity)
-    }
-
     // MARK: Helpers
 
-    private func presets(_ d: SunEngine.Day) -> [(String, Double)] {
-        [("Sunrise", d.sunrise + 0.05), ("9 AM", 9), ("Noon", 12), ("3 PM", 15), ("6 PM", 18), ("Sunset", d.sunset - 0.05)]
+    func presets(_ d: SunEngine.Day) -> [(String, Double)] {
+        DayPresets.presets(d).map { ($0.name, $0.hours) }
     }
 
-    private func clock(_ h: Double) -> String {
-        let total = Int((h * 60).rounded())
-        let hh = total / 60, mm = total % 60
-        return String(format: "%d:%02d %@", (hh + 11) % 12 + 1, mm, hh < 12 ? "AM" : "PM")
-    }
+    func clock(_ h: Double) -> String { GuidedTour.clock(h) }
 
-    private func compass(_ az: Double) -> String {
+    func compass(_ az: Double) -> String {
         let names = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
         return names[Int(((az.truncatingRemainder(dividingBy: 360) + 360 + 22.5) / 45).rounded(.down)) % 8]
     }

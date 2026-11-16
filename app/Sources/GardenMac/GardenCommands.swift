@@ -44,6 +44,14 @@ struct GardenCommands: Commands {
                 .keyboardShortcut("e", modifiers: .command)
                 .disabled(model.garden == nil)
         }
+
+        CommandMenu("Walkthrough") {
+            Button(model.presenting ? "Stop Presenting" : "Present") {
+                model.section = .walk
+                model.presenting.toggle()
+            }
+            .keyboardShortcut("p", modifiers: [.command, .option])
+        }
     }
 }
 

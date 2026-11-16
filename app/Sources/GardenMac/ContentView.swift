@@ -46,6 +46,7 @@ struct ContentView: View {
     @Environment(GardenModel.self) private var model
     @Environment(\.undoManager) private var undoManager
     @State private var columns = NavigationSplitViewVisibility.all
+    @State private var columnsBeforePresenting = NavigationSplitViewVisibility.all
 
     var body: some View {
         @Bindable var model = model
@@ -58,8 +59,18 @@ struct ContentView: View {
                 .background(Theme.background)
                 .navigationTitle(model.section.title)
                 .toolbar(removing: .title)
+                .toolbar(model.presenting ? .hidden : .automatic, for: .windowToolbar)
         }
         .tint(Theme.green)
+        .onChange(of: model.presenting) { _, on in
+            if on { columnsBeforePresenting = columns; columns = .detailOnly } else { columns = columnsBeforePresenting }
+            PresentWindow.apply(on)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
+            // Leaving full screen by the system control (⌃⌘F, the green button) ends Present too.
+            PresentWindow.enteredFullScreen = false
+            if model.presenting { model.presenting = false }
+        }
         .background(WindowFrameAutosave())
         .fileExporter(isPresented: $model.isExportingSunHours,
                       document: CSVDocument(text: model.garden?.sunHoursCSV() ?? ""),
