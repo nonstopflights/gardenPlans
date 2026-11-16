@@ -69,7 +69,7 @@ export function Plants() {
   }
 
   return (
-    <div className="plants-layout">
+    <div className={`plants-layout${current ? ' editing' : ''}`}>
       <section className="card pad" aria-label="Plant list">
         <div className="plant-toolbar">
           <label className="field search">

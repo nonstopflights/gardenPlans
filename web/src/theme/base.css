@@ -440,6 +440,7 @@ textarea[aria-invalid='true'] {
 .content {
   padding: 12px 28px 40px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-content: start;
 }

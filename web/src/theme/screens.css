@@ -24,11 +24,14 @@
 
 .plan-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   min-width: 0;
 }
 
 .segmented {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
@@ -511,6 +514,10 @@
 
 .plants-layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.plants-layout.editing {
   grid-template-columns: minmax(0, 1fr) 360px;
   gap: 20px;
   align-items: start;
@@ -525,11 +532,15 @@
 }
 
 .plant-toolbar .search {
-  flex: 1 1 200px;
+  flex: 1 1 160px;
+}
+
+.plant-table td {
+  white-space: nowrap;
 }
 
 .plant-toolbar .field select {
-  min-width: 130px;
+  min-width: 120px;
 }
 
 .plant-table {
@@ -626,7 +637,7 @@
 }
 
 @media (max-width: 1100px) {
-  .plants-layout {
+  .plants-layout.editing {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -650,5 +661,19 @@
 
   .plant-toolbar .button {
     flex: 1 1 100%;
+  }
+}
+
+/* Grid children may shrink below their content; wide parts (the heat grid) scroll inside. */
+.plan-layout > *,
+.plants-layout > * {
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .segmented {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: 100%;
   }
 }
