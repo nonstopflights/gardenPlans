@@ -31,11 +31,11 @@ struct BedSunCard: View {
                 growing(id)
                 lightNote(id)
                 HStack(spacing: 10) {
-                    Button {} label: {
+                    Button { model.newJournalEntry(bed: bed.id) } label: {
                         Label("Journal entry", systemImage: "square.and.pencil").frame(maxWidth: .infinity, minHeight: 28)
                     }
-                    .disabled(true)
-                    .help("The journal arrives in a later phase")
+                    .disabled(!model.canEdit)
+                    .help("Write a journal entry for bed \(bed.id)")
                     Button { model.section = .walk } label: {
                         Label("See in 3D", systemImage: "cube.fill")
                     }
@@ -69,7 +69,7 @@ struct BedSunCard: View {
             }
             Spacer(minLength: 0)
             Menu {
-                Button("New journal entry") {}.disabled(true)
+                Button("New journal entry") { model.newJournalEntry(bed: bed.id) }.disabled(!model.canEdit)
                 Button("Show in 3D") { model.section = .walk }
                 Button("Copy sun hours") { copyHours(bed.id) }
             } label: {
@@ -289,7 +289,7 @@ struct WhatFitsCard: View {
     @Environment(GardenModel.self) private var model
 
     var body: some View {
-        let fits = model.garden.map { $0.cropFits(hours: model.sunHoursByBed, needs: $0.sunNeeds) } ?? []
+        let fits = model.garden.map { $0.seedFits(hours: model.sunHoursByBed, needs: $0.sunNeeds) } ?? []
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("What fits where").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.ink)
@@ -324,6 +324,8 @@ struct WhatFitsCard: View {
                 }
                 if !fit.varieties.isEmpty {
                     Text(fit.varieties.joined(separator: ", ")).font(.system(size: 12)).foregroundStyle(Theme.ink2)
+                } else {
+                    Text("None on hand · wanted").font(.system(size: 12)).foregroundStyle(Theme.ink3)
                 }
                 if fit.beds.isEmpty {
                     Text(fit.height == .tall ? "No tall bed fits this month" : "No bed fits this month")

@@ -64,6 +64,14 @@ final class GardenModel {
     var isExportingSunHours = false
     var selectedBed: String? = "A4"
     var selectedPlant: Plant.ID?
+    /// Seed library, Journal and Photos selections (S3 to S5; see LibraryModel.swift).
+    var selectedSeed: Seed.ID?
+    var selectedEntry: JournalEntry.ID?
+    /// A new journal entry being written; it joins journal.json only when saved.
+    var journalDraft: JournalEntry?
+    /// Journal bed filter (nil: all beds) and Photos filters.
+    var journalBed: String?
+    var photosFilter = PhotosFilter()
     var monthIndex = 3 { // June
         // Picking a month moves the date to that month's 15th (the stored figures' day).
         didSet { if date.month != month { date = SunDate(year: date.year, month: month, day: 15) } }
@@ -91,6 +99,9 @@ final class GardenModel {
     var beds: [Bed] { garden?.beds ?? [] }
     var sun: [String: BedSun] { garden?.sun ?? [:] }
     var plants: [Plant] { garden?.plants ?? [] }
+    var seeds: [Seed] { garden?.seeds ?? [] }
+    var journal: [JournalEntry] { garden?.journal ?? [] }
+    var photos: [Photo] { garden?.photos ?? [] }
     var planting: SeasonPlan? { garden?.planting }
     var contractVersion: String { garden?.contractVersion ?? "" }
     var canEdit: Bool { garden != nil && repository.canSave }
@@ -204,41 +215,58 @@ final class GardenModel {
 
     private var lastCoalesce: (key: String, time: Date)?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
-    private var dirtyPlants = false
-    private var dirtyPlanting = false
+    /// Files with edits not yet written.
+    private var dirty = Set<EditedFile>()
 
-    private func commit(plants: [Plant]? = nil, planting: SeasonPlan? = nil, action: String, coalesceKey: String? = nil) {
+    enum EditedFile: CaseIterable { case seeds, photos, journal, plants, planting }
+
+    /// Everything an undo step restores.
+    private struct Snapshot {
+        var plants: [Plant], planting: SeasonPlan, seeds: [Seed], journal: [JournalEntry], photos: [Photo]
+        init(_ g: Garden) { plants = g.plants; planting = g.planting; seeds = g.seeds; journal = g.journal; photos = g.photos }
+    }
+
+    /// Apply edits as one undo step. Typing in one field (`coalesceKey`) undoes as one step.
+    func commit(plants: [Plant]? = nil, planting: SeasonPlan? = nil, seeds: [Seed]? = nil,
+                journal: [JournalEntry]? = nil, photos: [Photo]? = nil, action: String, coalesceKey: String? = nil) {
         guard let garden else { return }
         let now = Date()
         let coalesce = coalesceKey != nil && lastCoalesce?.key == coalesceKey
             && now.timeIntervalSince(lastCoalesce!.time) < 1.5 && undoManager?.canUndo == true
-        if !coalesce { registerUndo(plants: garden.plants, planting: garden.planting, action: action) }
+        if !coalesce { registerUndo(Snapshot(garden), action: action) }
         lastCoalesce = coalesceKey.map { ($0, now) }
-        apply(plants: plants, planting: planting)
+        apply(plants: plants, planting: planting, seeds: seeds, journal: journal, photos: photos)
     }
 
-    private func registerUndo(plants: [Plant], planting: SeasonPlan, action: String) {
+    private func registerUndo(_ snapshot: Snapshot, action: String) {
         guard let undoManager else { return }
         undoManager.registerUndo(withTarget: self) { model in
             MainActor.assumeIsolated {
                 guard let current = model.garden else { return }
-                model.registerUndo(plants: current.plants, planting: current.planting, action: action)
+                model.registerUndo(Snapshot(current), action: action)
                 model.lastCoalesce = nil
-                model.apply(plants: plants, planting: planting)
-                if let id = model.selectedPlant, !plants.contains(where: { $0.id == id }) { model.selectedPlant = nil }
+                model.apply(plants: snapshot.plants, planting: snapshot.planting, seeds: snapshot.seeds,
+                            journal: snapshot.journal, photos: snapshot.photos)
+                if let id = model.selectedPlant, !snapshot.plants.contains(where: { $0.id == id }) { model.selectedPlant = nil }
+                if let id = model.selectedSeed, !snapshot.seeds.contains(where: { $0.id == id }) { model.selectedSeed = nil }
+                if let id = model.selectedEntry, !snapshot.journal.contains(where: { $0.id == id }) { model.selectedEntry = nil }
             }
         }
         undoManager.setActionName(action)
     }
 
-    private func apply(plants: [Plant]?, planting: SeasonPlan?) {
-        if let plants, plants != garden?.plants { garden?.plants = plants; dirtyPlants = true }
-        if let planting, planting != garden?.planting { garden?.planting = planting; dirtyPlanting = true }
+    private func apply(plants: [Plant]?, planting: SeasonPlan?, seeds: [Seed]? = nil,
+                       journal: [JournalEntry]? = nil, photos: [Photo]? = nil) {
+        if let plants, plants != garden?.plants { garden?.plants = plants; dirty.insert(.plants) }
+        if let planting, planting != garden?.planting { garden?.planting = planting; dirty.insert(.planting) }
+        if let seeds, seeds != garden?.seeds { garden?.seeds = seeds; dirty.insert(.seeds) }
+        if let journal, journal != garden?.journal { garden?.journal = journal; dirty.insert(.journal) }
+        if let photos, photos != garden?.photos { garden?.photos = photos; dirty.insert(.photos) }
         scheduleSave()
     }
 
     private func scheduleSave() {
-        guard repository.canSave, dirtyPlants || dirtyPlanting else { return }
+        guard repository.canSave, !dirty.isEmpty else { return }
         saveState = .pending
         saveTask?.cancel()
         saveTask = Task { [weak self] in
@@ -251,20 +279,42 @@ final class GardenModel {
     /// Write pending edits through the repository. Edits that break a rule stay in memory
     /// (shown in the status) until they are fixed.
     func save() async {
-        guard let garden, dirtyPlants || dirtyPlanting else { return }
+        guard let garden, !dirty.isEmpty else { return }
         if !garden.problems.isEmpty {
             saveState = .failed(garden.problems[0] + (garden.problems.count > 1 ? " (+\(garden.problems.count - 1) more)" : ""))
             return
         }
         saveState = .saving
-        do {
-            if dirtyPlants { dirtyPlants = false; try await repository.save(plants: garden.plants) }
-            if dirtyPlanting { dirtyPlanting = false; try await repository.save(planting: garden.planting) }
+        // Each file is checked against the others as saved, so an edit that spans files
+        // (a new photo and the entry that shows it, a deleted seed and the photos that named
+        // it) only goes through in the right order. Retry the refused ones while any succeed.
+        var pending = EditedFile.allCases.filter(dirty.contains)
+        dirty.subtract(pending)
+        var lastError: Error?
+        while !pending.isEmpty {
+            var failed: [EditedFile] = []
+            for file in pending {
+                do {
+                    switch file {
+                    case .seeds: try await repository.save(seeds: garden.seeds)
+                    case .photos: try await repository.save(photos: garden.photos)
+                    case .journal: try await repository.save(journal: garden.journal)
+                    case .plants: try await repository.save(plants: garden.plants)
+                    case .planting: try await repository.save(planting: garden.planting)
+                    }
+                } catch {
+                    failed.append(file)
+                    lastError = error
+                }
+            }
+            if failed.count == pending.count { break }
+            pending = failed
+        }
+        if pending.isEmpty || lastError == nil {
             saveState = .saved(.now)
-        } catch {
-            dirtyPlants = true
-            dirtyPlanting = true
-            saveState = .failed(String(describing: error))
+        } else {
+            dirty.formUnion(pending)
+            saveState = .failed(String(describing: lastError!))
         }
     }
 
@@ -273,8 +323,7 @@ final class GardenModel {
         saveTask?.cancel()
         do {
             garden = try await repository.load()
-            dirtyPlants = false
-            dirtyPlanting = false
+            dirty = []
             undoManager?.removeAllActions()
             saveState = repository.canSave ? .idle : .readOnly
         } catch {
