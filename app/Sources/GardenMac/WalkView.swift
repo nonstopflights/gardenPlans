@@ -526,14 +526,6 @@ private struct Sky: View {
 }
 
 extension Theme {
-    /// The sun ramp as raw RGB, for RealityKit materials.
-    static func sunHex(_ hours: Double) -> UInt32 {
-        switch hours {
-        case 8.5...: 0xF59A0B
-        case 6.5..<8.5: 0xF2C54A
-        case 4.5..<6.5: 0xDCCB8E
-        case 2.5..<4.5: 0x64718C
-        default: 0x3A4663
-        }
-    }
+    /// The six-step sun scale as raw RGB, for RealityKit materials.
+    static func sunHex(_ hours: Double) -> UInt32 { SunScale.hex(hours) }
 }
