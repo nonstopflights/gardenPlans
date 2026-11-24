@@ -6,6 +6,13 @@ import { createApp, type ServerEnv } from './app.js'
 // Runs from server/ (tsx) or dist-server/ (built); the SPA is in ../dist either way.
 const here = path.dirname(fileURLToPath(import.meta.url))
 
+// Local development settings (gitignored). Variables already in the environment win.
+try {
+  process.loadEnvFile(path.resolve(here, '../.env.local'))
+} catch {
+  // No .env.local: rely on the environment, as in Docker.
+}
+
 const required = ['GARDEN_API_TOKEN', 'GARDEN_WEB_PASSWORD', 'GARDEN_SESSION_SECRET'] as const
 const missing = required.filter(name => !process.env[name])
 if (missing.length > 0) {
