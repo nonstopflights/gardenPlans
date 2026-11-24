@@ -2,11 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createGardenStore, type GardenApi } from './garden'
 import { ApiError } from './api'
 import { loadStatic } from '../data/static'
-import type { Plant, Planting } from '../data/types'
+import type { Plant, Planting, Seed, Tray } from '../data/types'
 import { dataFetch, readRepoJSON } from '../test/repo'
 
 const filePlants = readRepoJSON<Plant[]>('data/plants.json')
 const filePlanting = readRepoJSON<Planting>('data/planting.json')
+const fileSeeds = readRepoJSON<Seed[]>('data/seeds.json')
 
 const serverPlants: Plant[] = filePlants.slice(0, 2).map(p => ({ ...p, notes: 'from server' }))
 const serverPlanting: Planting = {
@@ -21,6 +22,9 @@ interface FakeApi extends GardenApi {
   getPlanting: Fn<GardenApi['getPlanting']>
   savePlants: Fn<GardenApi['savePlants']>
   savePlanting: Fn<GardenApi['savePlanting']>
+  getSeeds: Fn<GardenApi['getSeeds']>
+  getTrays: Fn<GardenApi['getTrays']>
+  saveTrays: Fn<GardenApi['saveTrays']>
 }
 
 function fakeApi(): FakeApi {
@@ -29,6 +33,9 @@ function fakeApi(): FakeApi {
     getPlanting: vi.fn<GardenApi['getPlanting']>(async () => structuredClone(serverPlanting)),
     savePlants: vi.fn<GardenApi['savePlants']>(async () => {}),
     savePlanting: vi.fn<GardenApi['savePlanting']>(async () => {}),
+    getSeeds: vi.fn<GardenApi['getSeeds']>(async () => structuredClone(fileSeeds)),
+    getTrays: vi.fn<GardenApi['getTrays']>(async () => []),
+    saveTrays: vi.fn<GardenApi['saveTrays']>(async () => {}),
   }
 }
 
@@ -326,5 +333,49 @@ describe('a failed reload after sign-out', () => {
     expect(api.savePlanting).toHaveBeenCalledTimes(2)
     expect(summerOf(api.savePlanting.mock.calls[1][0], 'A4')).toBe('Tomatoes')
     expect(store.getState().status).toEqual({ kind: 'saved' })
+  })
+})
+
+describe('trays', () => {
+  const seed = fileSeeds.find(x => x.status === 'current')!.id
+  const tray: Tray = { id: 'tray-a', name: 'Tray A', sown: '2027-03-01', rows: 2, cols: 3, cells: [] }
+
+  it('loads seeds and trays and saves tray edits with undo', async () => {
+    const { api, store } = make()
+    await store.load()
+    expect(store.getState().seeds).toHaveLength(fileSeeds.length)
+    expect(store.getState().traysOnServer).toBe(true)
+    store.editTrays(() => [tray])
+    store.editTrays(ts => ts.map(t => ({ ...t, cells: [{ cell: 0, seed, state: 'sown' as const }] })))
+    await vi.advanceTimersByTimeAsync(700)
+    expect(api.saveTrays).toHaveBeenCalledTimes(1)
+    expect(api.saveTrays.mock.calls[0][0][0].cells).toHaveLength(1)
+    expect(api.savePlants).not.toHaveBeenCalled()
+    store.undo()
+    expect(store.getState().trays[0].cells).toEqual([])
+    await vi.advanceTimersByTimeAsync(700)
+    expect(api.saveTrays).toHaveBeenCalledTimes(2)
+    expect(store.getState().status).toEqual({ kind: 'saved' })
+  })
+
+  it('holds an invalid tray back from the server', async () => {
+    const { api, store } = make()
+    await store.load()
+    store.editTrays(() => [{ ...tray, cells: [{ cell: 9, seed, state: 'sown' }] }])
+    await vi.advanceTimersByTimeAsync(700)
+    expect(api.saveTrays).not.toHaveBeenCalled()
+    expect(store.getState().status).toMatchObject({ kind: 'invalid', message: expect.stringContaining('cell 9') })
+  })
+
+  it('keeps trays read-only when the server has no tray functions', async () => {
+    const { api, store } = make()
+    api.getTrays.mockResolvedValue(null)
+    api.getSeeds.mockResolvedValue(null)
+    await store.load()
+    expect(store.getState().traysOnServer).toBe(false)
+    expect(store.getState().seeds).toHaveLength(fileSeeds.length)
+    store.editTrays(() => [tray])
+    expect(store.getState().trays).toEqual([])
+    expect(store.getState().canUndo).toBe(false)
   })
 })

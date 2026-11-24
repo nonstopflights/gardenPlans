@@ -1,4 +1,4 @@
-// An in-process stand-in for PostgREST: the four garden RPCs, with saves kept in memory.
+// An in-process stand-in for PostgREST: the garden RPCs (plants, planting, seeds, trays), with saves kept in memory.
 // The garden server is pointed at it with GARDEN_API_URL; stop() and start() simulate an outage.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { readFileSync } from 'node:fs'
@@ -14,7 +14,7 @@ export const MOCK_PORT = 54321
 export const E2E_PASSWORD = 'e2e-passphrase'
 
 export interface SaveCall {
-  rpc: 'save_plants' | 'save_planting'
+  rpc: 'save_plants' | 'save_planting' | 'save_trays'
   body: unknown
 }
 
@@ -25,6 +25,8 @@ export interface MockPostgrest {
   plants: unknown[]
   /** null until the first save_planting, like a fresh database. */
   planting: unknown
+  /** Seed trays; empty until the first save_trays. */
+  trays: unknown[]
   start(): Promise<void>
   stop(): Promise<void>
   /** Back to the starting data: plants from data/plants.json, no season plan. */
@@ -43,6 +45,7 @@ function readBody(req: IncomingMessage): Promise<string> {
 
 export function createMockPostgrest(port: number): MockPostgrest {
   let server: Server | null = null
+  const seeds = JSON.parse(readFileSync(path.join(dataDir, 'seeds.json'), 'utf8')) as unknown[]
   const sockets = new Set<import('node:net').Socket>()
 
   const mock: MockPostgrest = {
@@ -50,10 +53,12 @@ export function createMockPostgrest(port: number): MockPostgrest {
     saves: [],
     plants: [],
     planting: null,
+    trays: [],
     reset() {
       mock.saves.length = 0
       mock.plants = JSON.parse(readFileSync(path.join(dataDir, 'plants.json'), 'utf8')) as unknown[]
       mock.planting = null
+      mock.trays = []
     },
     start() {
       return new Promise((resolve, reject) => {
@@ -91,6 +96,20 @@ export function createMockPostgrest(port: number): MockPostgrest {
     const route = `${req.method} ${url.pathname}`
     if (route === 'GET /rpc/garden_plants') return send(200, mock.plants)
     if (route === 'GET /rpc/garden_planting') return send(200, mock.planting)
+    if (route === 'GET /rpc/garden_seeds') return send(200, seeds)
+    if (route === 'GET /rpc/garden_trays') return send(200, mock.trays)
+    if (route === 'POST /rpc/save_trays') {
+      let body: { items?: unknown }
+      try {
+        body = JSON.parse(await readBody(req)) as typeof body
+      } catch {
+        return send(400, { message: 'Body is not JSON' })
+      }
+      if (!Array.isArray(body.items)) return send(400, { message: 'items must be a JSON array of trays' })
+      mock.trays = body.items
+      mock.saves.push({ rpc: 'save_trays', body })
+      return send(200, mock.trays)
+    }
     if (route === 'POST /rpc/save_plants' || route === 'POST /rpc/save_planting') {
       let body: { items?: unknown; plan?: unknown }
       try {

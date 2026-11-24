@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "trays.schema.json",
+  "title": "Seed trays",
+  "description": "Sowing trays: which seed is in each cell and whether it came up (contract 1.4.0). Separate from the packet-organizer slot in a seed's notes.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["id", "name", "sown", "rows", "cols", "cells"],
+    "properties": {
+      "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+      "name": { "type": "string", "description": "Tray name, e.g. Tray A." },
+      "sown": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "Sowing date, YYYY-MM-DD." },
+      "rows": { "type": "integer", "minimum": 1, "maximum": 24 },
+      "cols": { "type": "integer", "minimum": 1, "maximum": 24 },
+      "cells": {
+        "type": "array",
+        "description": "Sown cells only; empty cells are left out.",
+        "items": {
+          "type": "object",
+          "required": ["cell", "seed", "state"],
+          "properties": {
+            "cell": { "type": "integer", "minimum": 0, "description": "Row-major index, row * cols + col." },
+            "seed": { "type": "string", "pattern": "^[a-z0-9-]+$", "description": "Seed id in seeds.json." },
+            "state": { "enum": ["sown", "up", "failed"] }
+          }
+        }
+      },
+      "notes": { "type": "string", "description": "Free-text notes (optional)." }
+    }
+  }
+}

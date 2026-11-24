@@ -1,4 +1,4 @@
-import type { Bed, MonthSun, Plant, Planting, Site, StaticData } from './types'
+import type { Bed, MonthSun, Plant, Planting, Seed, Site, StaticData, Tray } from './types'
 
 export const SUPPORTED_CONTRACT_MAJOR = 1
 
@@ -36,13 +36,19 @@ export async function loadStatic(fetchFn: typeof fetch = fetch): Promise<StaticD
     if (!entry) throw new Error(`The data manifest has no "${id}" file`)
     return entry.path
   }
-  const [site, beds, sunHours, direction, plants, planting] = await Promise.all([
+  const optional = async <T>(id: string): Promise<T[]> => {
+    const entry = manifest.files.find(f => f.id === id)
+    return entry ? getJSON<T[]>(fetchFn, entry.path) : []
+  }
+  const [site, beds, sunHours, direction, plants, planting, seeds, trays] = await Promise.all([
     getJSON<Site>(fetchFn, pathOf('site')),
     getJSON<Bed[]>(fetchFn, pathOf('beds')),
     getJSON<Record<string, BedResult>>(fetchFn, pathOf('sunHours')),
     getJSON<Record<string, Record<string, MonthSun>>>(fetchFn, pathOf('sunByTimeOfDay')),
     getJSON<Plant[]>(fetchFn, pathOf('plants')),
     getJSON<Planting>(fetchFn, pathOf('planting')),
+    optional<Seed>('seeds'),
+    optional<Tray>('trays'),
   ])
   const monthly: Record<string, Record<string, number>> = {}
   for (const [bed, result] of Object.entries(sunHours)) {
@@ -52,5 +58,5 @@ export async function loadStatic(fetchFn: typeof fetch = fetch): Promise<StaticD
     })
     monthly[bed] = byMonth
   }
-  return { site, beds, monthly, direction, plants, planting }
+  return { site, beds, monthly, direction, plants, planting, seeds, trays }
 }

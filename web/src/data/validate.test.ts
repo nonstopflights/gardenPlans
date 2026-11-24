@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { isBlank, validatePlanting, validatePlants } from './validate'
-import type { BedPlan, Plant, Planting, Season, Slot } from './types'
+import { isBlank, isDate, validatePlanting, validatePlants, validateTrays } from './validate'
+import type { BedPlan, Plant, Planting, Season, Slot, Tray } from './types'
 import { readRepoJSON } from '../test/repo'
 
 const beds = ['A1', 'R', 'A2', 'A3', 'A4', 'A5', 'A6', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6']
@@ -129,5 +129,59 @@ describe('the repository data', () => {
     const bedIds = readRepoJSON<{ id: string }[]>('data/beds.json').map(b => b.id)
     expect(validatePlants(readRepoJSON<Plant[]>('data/plants.json'), bedIds)).toEqual([])
     expect(validatePlanting(readRepoJSON<Planting>('data/planting.json'), bedIds)).toEqual([])
+  })
+})
+
+describe('validateTrays', () => {
+  const ok: Tray = {
+    id: 'tray-a',
+    name: 'Tray A',
+    sown: '2027-03-01',
+    rows: 2,
+    cols: 2,
+    cells: [
+      { cell: 0, seed: 'tomato-a', state: 'up' },
+      { cell: 3, seed: 'tomato-a', state: 'sown' },
+    ],
+  }
+
+  it('accepts a good tray, and any seed when the library is empty', () => {
+    expect(validateTrays([ok], ['tomato-a'])).toEqual([])
+    expect(validateTrays([ok], [])).toEqual([])
+  })
+
+  it('checks dates', () => {
+    expect(isDate('2027-02-28')).toBe(true)
+    expect(isDate('2027-02-29')).toBe(false)
+    expect(isDate('2027-2-1')).toBe(false)
+  })
+
+  it('reports each problem', () => {
+    const bad: Tray = {
+      ...ok,
+      id: 'Tray A',
+      name: ' ',
+      sown: '2027-13-01',
+      cells: [
+        { cell: 4, seed: 'tomato-a', state: 'up' },
+        { cell: 1, seed: 'nope', state: 'sown' },
+        { cell: 1, seed: 'tomato-a', state: 'gone' as never },
+      ],
+    }
+    expect(validateTrays([bad, { ...ok, id: 'Tray A' }], ['tomato-a'])).toEqual([
+      'Tray id "Tray A" must be lower-case letters, digits and dashes',
+      'A tray (Tray A) has no name',
+      'Tray A: sown date must be a real date, YYYY-MM-DD',
+      'Tray A: cell 4 is outside the 2 × 2 tray',
+      'Tray A: cell 1 has unknown seed nope',
+      'Tray A: cell 1 is listed twice',
+      'Tray A: cell 1 has unknown state gone',
+      'Tray id "Tray A" must be lower-case letters, digits and dashes',
+      'Two trays share the id Tray A',
+    ])
+  })
+
+  it('stops at a bad size', () => {
+    expect(validateTrays([{ ...ok, rows: 0 }], [])).toEqual(['Tray A: rows and columns must be whole numbers from 1 to 24'])
   })
 })

@@ -32,12 +32,15 @@ export const SESSION_SECONDS = 30 * 24 * 60 * 60
 const MAX_FAILURES = 5
 const FAILURE_WINDOW_MS = 60_000
 
-/** The four PostgREST RPCs the app may call, with their methods. */
+/** The PostgREST RPCs the app may call, with their methods. */
 const ALLOWED_RPC: Record<string, 'GET' | 'POST'> = {
   garden_plants: 'GET',
   garden_planting: 'GET',
+  garden_seeds: 'GET',
+  garden_trays: 'GET',
   save_plants: 'POST',
   save_planting: 'POST',
+  save_trays: 'POST',
 }
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])

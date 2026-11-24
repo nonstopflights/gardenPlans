@@ -1,6 +1,6 @@
 {
   "$schema": "schema/manifest.schema.json",
-  "contractVersion": "1.3.0",
+  "contractVersion": "1.4.0",
   "files": [
     {
       "id": "site",
@@ -105,6 +105,14 @@
       "bytes": 16945,
       "sha256": "f8593d994b2620370a64dbcd0d9756dab9a1368db1e5019cdd9bc0bad6b77e94",
       "description": "Photo index; the files live in media/photos/, outside the manifest (optional, contract 1.3.0)."
+    },
+    {
+      "id": "trays",
+      "path": "trays.json",
+      "schema": "schema/trays.schema.json",
+      "bytes": 3,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "description": "Seed trays: sown cells and germination (optional, contract 1.4.0)."
     }
   ]
 }

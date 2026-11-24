@@ -72,3 +72,40 @@ test('edit the season and the plants, survive a reload and an outage', async ({ 
   await expect(pill(page)).toHaveText('Saved', { timeout: 45_000 })
   expect(a4SummerSaves().at(-1)).toBe('Peppers')
 })
+
+test('sow a seed tray by dragging, check it, and keep it after a reload', async ({ page }, info) => {
+  await page.goto('/trays')
+  await page.getByLabel('Passphrase').fill(E2E_PASSWORD)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('button', { name: 'Start a tray' }).click()
+  const grid = page.getByRole('grid', { name: 'Tray 1 cells' })
+  await expect(grid.getByRole('gridcell')).toHaveCount(72)
+
+  // Drag along the first row: one stroke sows six cells.
+  async function drag(from: number, to: number) {
+    const a = (await grid.locator(`[data-cell="${from}"]`).boundingBox())!
+    const b = (await grid.locator(`[data-cell="${to}"]`).boundingBox())!
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 })
+    await page.mouse.up()
+  }
+  await page.getByLabel('Seed').selectOption('tomato-mushroom-basket')
+  await drag(0, 5)
+  await page.getByLabel('Seed').selectOption({ index: 3 })
+  await drag(12, 17)
+  await expect(grid.locator('[data-state="sown"]')).toHaveCount(12)
+
+  await page.getByRole('button', { name: 'Check' }).click()
+  await drag(0, 3)
+  await grid.locator('[data-cell="4"]').click()
+  await grid.locator('[data-cell="4"]').click()
+  await expect(grid.locator('[data-state="up"]')).toHaveCount(4)
+  await expect(grid.locator('[data-state="failed"]')).toHaveCount(1)
+  await expect(pill(page)).toHaveText(/Saved/)
+
+  await page.reload()
+  await expect(page.getByRole('grid', { name: 'Tray 1 cells' }).locator('[data-state="up"]')).toHaveCount(4)
+  const shots = process.env.SHOTS_DIR
+  if (shots) await page.screenshot({ path: `${shots}/trays-${info.project.name}.png`, fullPage: true })
+})

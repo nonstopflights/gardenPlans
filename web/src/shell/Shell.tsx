@@ -11,6 +11,7 @@ const SCREENS: { to: string; name: string; icon: ReactNode }[] = [
   { to: '/', name: 'Plan and sun', icon: <SunIcon /> },
   { to: '/season', name: 'Season', icon: <GridIcon /> },
   { to: '/plants', name: 'Plants', icon: <LeafIcon /> },
+  { to: '/trays', name: 'Trays', icon: <TrayIcon /> },
   { to: '/walk', name: 'Walkthrough', icon: <CubeIcon /> },
 ]
 
@@ -194,6 +195,20 @@ function CubeIcon() {
     <Icon>
       <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Z" />
       <path d="M4 7.5l8 4.5 8-4.5M12 12v9" />
+    </Icon>
+  )
+}
+
+function TrayIcon() {
+  return (
+    <Icon>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <circle cx="8" cy="10" r="1.4" />
+      <circle cx="12" cy="10" r="1.4" />
+      <circle cx="16" cy="10" r="1.4" />
+      <circle cx="8" cy="14.5" r="1.4" />
+      <circle cx="12" cy="14.5" r="1.4" />
+      <circle cx="16" cy="14.5" r="1.4" />
     </Icon>
   )
 }

@@ -64,6 +64,39 @@ export interface MonthSun {
   alt: number
 }
 
+/** A seed in the library (data/seeds.json, contract 1.3.0). */
+export interface Seed {
+  id: string
+  name: string
+  variety: string
+  family: string
+  height?: Height
+  status: 'current' | 'want' | 'past'
+  notes?: string
+}
+
+export type CellState = 'sown' | 'up' | 'failed'
+export const CELL_STATES: readonly CellState[] = ['sown', 'up', 'failed']
+
+/** One sown cell; cell is the row-major index, row * cols + col. */
+export interface TrayCell {
+  cell: number
+  seed: string
+  state: CellState
+}
+
+/** A sowing tray (data/trays.json, contract 1.4.0). Empty cells are left out. */
+export interface Tray {
+  id: string
+  name: string
+  /** Sowing date, YYYY-MM-DD. */
+  sown: string
+  rows: number
+  cols: number
+  cells: TrayCell[]
+  notes?: string
+}
+
 export interface StaticData {
   site: Site
   beds: Bed[]
@@ -73,4 +106,8 @@ export interface StaticData {
   direction: Record<string, Record<string, MonthSun>>
   plants: Plant[]
   planting: Planting
+  /** Empty when the manifest predates contract 1.3.0. */
+  seeds: Seed[]
+  /** Empty when the manifest predates contract 1.4.0. */
+  trays: Tray[]
 }

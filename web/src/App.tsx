@@ -8,6 +8,7 @@ import { createAuth } from './shell/auth'
 import { PlanSun } from './screens/PlanSun'
 import { Season } from './screens/Season'
 import { Plants } from './screens/Plants'
+import { Trays } from './screens/Trays'
 
 // three.js is large; load the walkthrough only when it is opened.
 const Walk = lazy(() => import('./screens/Walk').then(m => ({ default: m.Walk })))
@@ -104,6 +105,7 @@ function Routed({ store, fetchFn }: Required<AppProps>) {
         <Route index element={<PlanSun />} />
         <Route path="season" element={<Season />} />
         <Route path="plants" element={<Plants />} />
+        <Route path="trays" element={<Trays />} />
         <Route
           path="walk"
           element={

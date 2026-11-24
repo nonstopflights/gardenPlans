@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-CONTRACT_VERSION = "1.3.0"
+CONTRACT_VERSION = "1.4.0"
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 
@@ -31,6 +31,7 @@ FILES = [
     ("seeds", "seeds.json", "Seed library: seeds on hand, wanted or used up (optional, contract 1.3.0)."),
     ("journal", "journal.json", "Dated garden journal entries (optional, contract 1.3.0)."),
     ("photos", "photos.json", "Photo index; the files live in media/photos/, outside the manifest (optional, contract 1.3.0)."),
+    ("trays", "trays.json", "Seed trays: sown cells and germination (optional, contract 1.4.0)."),
 ]
 
 

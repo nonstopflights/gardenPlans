@@ -1,4 +1,4 @@
-import type { Plant, Planting } from '../data/types'
+import type { Plant, Planting, Seed, Tray } from '../data/types'
 
 /** A failed call to the garden server. status 0 means the network failed or the answer was not JSON. */
 export class ApiError extends Error {
@@ -15,6 +15,11 @@ export interface Api {
   getPlanting(year: number): Promise<Planting | null>
   savePlants(items: Plant[]): Promise<void>
   savePlanting(plan: Planting): Promise<void>
+  /** The seed library; null when the server has no garden_seeds (before db/002). */
+  getSeeds(): Promise<Seed[] | null>
+  /** Seed trays; null when the server has no garden_trays (before db/003). */
+  getTrays(): Promise<Tray[] | null>
+  saveTrays(items: Tray[]): Promise<void>
 }
 
 async function call(fetchFn: typeof fetch, path: string, init?: RequestInit): Promise<unknown> {
@@ -43,6 +48,16 @@ function post(fetchFn: typeof fetch, path: string, body: unknown): Promise<unkno
   })
 }
 
+/** undefined when the function is not on the server (404, an older database); other errors pass through. */
+async function missingAsNull(p: Promise<unknown>): Promise<unknown> {
+  try {
+    return await p
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return undefined
+    throw err
+  }
+}
+
 export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): Api {
   return {
     async getPlants() {
@@ -57,6 +72,17 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): Api {
     },
     async savePlanting(plan) {
       await post(fetchFn, 'save_planting', { plan })
+    },
+    async getSeeds() {
+      const seeds = await missingAsNull(call(fetchFn, 'garden_seeds'))
+      return seeds === undefined ? null : ((seeds ?? []) as Seed[])
+    },
+    async getTrays() {
+      const trays = await missingAsNull(call(fetchFn, 'garden_trays'))
+      return trays === undefined ? null : ((trays ?? []) as Tray[])
+    },
+    async saveTrays(items) {
+      await post(fetchFn, 'save_trays', { items })
     },
   }
 }

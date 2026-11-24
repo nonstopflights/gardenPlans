@@ -1,11 +1,12 @@
 import { vi } from 'vitest'
 import { createGardenStore, type GardenApi, type GardenState, type GardenStore } from '../store/garden'
 import { loadStatic } from '../data/static'
-import type { Plant, Planting } from '../data/types'
+import type { Plant, Planting, Seed, Tray } from '../data/types'
 import { dataFetch, readRepoJSON } from './repo'
 
 export const filePlants = readRepoJSON<Plant[]>('data/plants.json')
 export const filePlanting = readRepoJSON<Planting>('data/planting.json')
+export const fileSeeds = readRepoJSON<Seed[]>('data/seeds.json')
 
 /** An API that answers with the repo's data files and accepts every save. */
 export function fileApi(): GardenApi {
@@ -14,6 +15,9 @@ export function fileApi(): GardenApi {
     getPlanting: vi.fn(async () => structuredClone(filePlanting)),
     savePlants: vi.fn(async () => {}),
     savePlanting: vi.fn(async () => {}),
+    getSeeds: vi.fn(async () => structuredClone(fileSeeds)),
+    getTrays: vi.fn(async () => [] as Tray[]),
+    saveTrays: vi.fn(async () => {}),
   }
 }
 
@@ -30,6 +34,9 @@ export function fakeStore(patch: Partial<GardenState> = {}) {
     static: null,
     plants: [],
     planting: null,
+    seeds: [],
+    trays: [],
+    traysOnServer: true,
     status: { kind: 'saved' },
     online: true,
     canUndo: false,
@@ -43,6 +50,7 @@ export function fakeStore(patch: Partial<GardenState> = {}) {
     refresh: vi.fn(async () => {}),
     editPlants: vi.fn(),
     editPlanting: vi.fn(),
+    editTrays: vi.fn(),
     undo: vi.fn(),
     redo: vi.fn(),
     subscribe(cb: () => void) {

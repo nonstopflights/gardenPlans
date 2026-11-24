@@ -162,6 +162,25 @@ describe('RPC proxy', () => {
     expect(calls[0].headers.get('content-type')).toBe('application/json')
   })
 
+  it('forwards the seed and tray calls', async () => {
+    const app = createApp(env, fakeUpstream())
+    const cookie = cookieFor()
+    expect((await send(app, '/api/rpc/garden_seeds', { headers: { cookie } })).res.status).toBe(200)
+    expect((await send(app, '/api/rpc/garden_trays', { headers: { cookie } })).res.status).toBe(200)
+    const save = await send(app, '/api/rpc/save_trays', {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: '{"items":[]}',
+    })
+    expect(save.res.status).toBe(200)
+    expect(calls.map(c => `${c.method} ${c.url}`)).toEqual([
+      'GET https://upstream.test/rpc/garden_seeds',
+      'GET https://upstream.test/rpc/garden_trays',
+      'POST https://upstream.test/rpc/save_trays',
+    ])
+    expect((await send(app, '/api/rpc/save_seeds', { method: 'POST', headers: { cookie } })).res.status).toBe(404)
+  })
+
   it('needs a valid, unexpired session', async () => {
     const app = createApp(env, fakeUpstream())
     expect((await send(app, '/api/rpc/garden_plants')).res.status).toBe(401)

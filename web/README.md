@@ -12,7 +12,7 @@ The browser only talks to the server. The server does four jobs:
 - serves the built app
 - serves `data/` and the scan (`scan/scene.json` and its WebP textures) under `/data/`
 - checks the sign-in cookie
-- forwards four PostgREST calls, adding the API token: `garden_plants`, `garden_planting`, `save_plants` and `save_planting`
+- forwards seven PostgREST calls, adding the API token: `garden_plants`, `garden_planting`, `garden_seeds`, `garden_trays`, `save_plants`, `save_planting` and `save_trays` (the tray calls need `db/003_trays.sql`)
 
 The token never reaches the browser.
 
