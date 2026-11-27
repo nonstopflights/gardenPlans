@@ -1,6 +1,8 @@
+import { useRef } from 'react'
 import type { Bed } from '../../data/types'
-import { ramp } from '../../sun/ramp'
+import { groundRamp, type Ground, type Light } from '../../sun/ground'
 import { formatHours, monthName } from './month'
+import { SunGround } from './SunGround'
 
 /** The map's extent in metres: u from -13.9, v from -10.2, enough to hold every bed. */
 export const MAP_W = 17.6
@@ -31,25 +33,34 @@ const pct = (n: number, of: number) => `${(n / of) * 100}%`
 
 export function BedMap(props: {
   beds: Bed[]
-  hours: (bed: string) => number
+  /** The figure on each bed: hours of direct sun, or mol/m²/day of light; null while unknown. */
+  value: (bed: string) => number | null
+  /** What `value` and the ground measure. */
+  light?: Light
   month: number
   selected: string
   onSelect: (bed: string) => void
+  /** The computed ground layer: undefined leaves it out, null holds its place while computing. */
+  ground?: Ground | null
 }) {
-  const { beds, hours, month, selected, onSelect } = props
+  const { beds, value, light = 'hours', month, selected, onSelect, ground } = props
+  const groundRef = useRef<HTMLDivElement>(null)
   return (
     <div className="bedmap">
-      <div className="bedmap-ground">
+      {ground !== undefined && <SunGround values={ground} ground={groundRef} across={MAP_W} />}
+      <div className="bedmap-ground" ref={groundRef}>
         {beds.map(bed => {
           const p = project(bed, 1)
-          const h = hours(bed.id)
-          const { fill, ink } = ramp(h)
+          const h = value(bed.id)
+          const { fill, ink } = h === null ? { fill: 'var(--fill-strong)', ink: 'var(--ink)' } : groundRamp(light, h)
+          const spoken =
+            h === null ? 'working out' : light === 'hours' ? `${formatHours(h)} hours` : `${formatHours(h)} moles of light a square metre a day`
           return (
             <button
               key={bed.id}
               type="button"
               className={`bed${p.round ? ' round' : ''}`}
-              aria-label={`Bed ${bed.id}, ${monthName(month)}, ${formatHours(h)} hours`}
+              aria-label={`Bed ${bed.id}, ${monthName(month)}, ${spoken}`}
               aria-pressed={selected === bed.id}
               onClick={() => onSelect(bed.id)}
               style={{
@@ -62,7 +73,7 @@ export function BedMap(props: {
               }}
             >
               <span className="bed-id">{bed.id}</span>
-              <span className="bed-hours">{formatHours(h)}</span>
+              <span className="bed-hours">{h === null ? '…' : formatHours(h)}</span>
             </button>
           )
         })}

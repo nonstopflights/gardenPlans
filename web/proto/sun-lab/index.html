@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sun Lab</title>
+    <link rel="stylesheet" href="./lab.css" />
+  </head>
+  <body>
+    <aside class="panel">
+      <header>
+        <h1>Sun Lab</h1>
+        <p class="muted">The garden's shadow model on the GPU. Prototype.</p>
+      </header>
+
+      <section>
+        <h2>Show</h2>
+        <div class="modes" role="radiogroup" aria-label="Mode">
+          <label><input type="radio" name="mode" value="now" checked /> Shadows now</label>
+          <label><input type="radio" name="mode" value="day" /> Sun hours, one day</label>
+          <label><input type="radio" name="mode" value="month" /> Sun hours, month average</label>
+          <label><input type="radio" name="mode" value="clear" /> Light (DLI), clear sky</label>
+          <label><input type="radio" name="mode" value="weather" /> Light (DLI), real weather</label>
+        </div>
+      </section>
+
+      <section>
+        <h2>When</h2>
+        <div class="row">
+          <label>Month <select id="month"></select></label>
+          <label id="day-wrap">Day <input id="day" type="number" min="1" max="31" value="15" /></label>
+          <label id="year-wrap" hidden>Year <input id="year" type="number" min="1950" max="2026" value="2025" /></label>
+        </div>
+        <div id="time-wrap" class="row">
+          <input id="time" type="range" min="300" max="1260" step="5" value="780" aria-label="Time of day" />
+          <output id="time-out">13:00</output>
+          <button id="play" type="button">Play</button>
+        </div>
+        <p id="weather-note" class="muted small" hidden>
+          Fetches hourly sunlight from Open-Meteo (CC BY 4.0) for a 0.1° grid square, not the exact address.
+        </p>
+      </section>
+
+      <section>
+        <h2>What if…</h2>
+        <p class="muted small">Untick to remove an obstacle. Pick a tool, then click the map to add one; drag to move it.</p>
+        <div id="groups" class="groups"></div>
+        <div class="tools" role="radiogroup" aria-label="Add">
+          <label><input type="radio" name="tool" value="none" checked /> Move</label>
+          <label><input type="radio" name="tool" value="tree" /> Tree 8 m</label>
+          <label><input type="radio" name="tool" value="evergreen" /> Evergreen 5 m</label>
+          <label><input type="radio" name="tool" value="trellis" /> Trellis 2 m</label>
+          <label><input type="radio" name="tool" value="shed" /> Shed 2.5 m</label>
+        </div>
+        <ul id="added" class="added"></ul>
+      </section>
+
+      <section>
+        <h2>Beds</h2>
+        <table class="beds">
+          <thead><tr><th>Bed</th><th id="val-head">Now</th><th title="The app's current number for the 15th of this month">App</th></tr></thead>
+          <tbody id="bed-rows"></tbody>
+        </table>
+      </section>
+
+      <section>
+        <button id="parity" type="button">Check GPU against CPU</button>
+        <p id="parity-out" class="muted small"></p>
+      </section>
+    </aside>
+
+    <main>
+      <canvas id="map"></canvas>
+      <div class="hud">
+        <div id="status" class="status"></div>
+        <div id="hover" class="status"></div>
+      </div>
+      <ul id="legend" class="legend"></ul>
+    </main>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

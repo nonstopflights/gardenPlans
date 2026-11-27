@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.app.json",
+  "compilerOptions": { "tsBuildInfoFile": "../../node_modules/.tmp/tsconfig.sunlab.tsbuildinfo", "module": "ESNext", "target": "ES2022" },
+  "include": ["./*.ts", "../../src/sun/**/*.ts", "../../src/data/types.ts"],
+  "exclude": ["../../src/**/*.test.ts", "./vite.config.ts"]
+}
