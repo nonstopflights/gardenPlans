@@ -14,7 +14,7 @@ export const MOCK_PORT = 54321
 export const E2E_PASSWORD = 'e2e-passphrase'
 
 export interface SaveCall {
-  rpc: 'save_plants' | 'save_planting' | 'save_trays'
+  rpc: 'save_plants' | 'save_planting' | 'save_trays' | 'save_seeds'
   body: unknown
 }
 
@@ -45,7 +45,7 @@ function readBody(req: IncomingMessage): Promise<string> {
 
 export function createMockPostgrest(port: number): MockPostgrest {
   let server: Server | null = null
-  const seeds = JSON.parse(readFileSync(path.join(dataDir, 'seeds.json'), 'utf8')) as unknown[]
+  let seeds: unknown[] = []
   const sockets = new Set<import('node:net').Socket>()
 
   const mock: MockPostgrest = {
@@ -59,6 +59,7 @@ export function createMockPostgrest(port: number): MockPostgrest {
       mock.plants = JSON.parse(readFileSync(path.join(dataDir, 'plants.json'), 'utf8')) as unknown[]
       mock.planting = null
       mock.trays = []
+      seeds = JSON.parse(readFileSync(path.join(dataDir, 'seeds.json'), 'utf8')) as unknown[]
     },
     start() {
       return new Promise((resolve, reject) => {
@@ -109,6 +110,18 @@ export function createMockPostgrest(port: number): MockPostgrest {
       mock.trays = body.items
       mock.saves.push({ rpc: 'save_trays', body })
       return send(200, mock.trays)
+    }
+    if (route === 'POST /rpc/save_seeds') {
+      let body: { items?: unknown }
+      try {
+        body = JSON.parse(await readBody(req)) as typeof body
+      } catch {
+        return send(400, { message: 'Body is not JSON' })
+      }
+      if (!Array.isArray(body.items)) return send(400, { message: 'items must be a JSON array of seeds' })
+      seeds = body.items
+      mock.saves.push({ rpc: 'save_seeds', body })
+      return send(200, seeds)
     }
     if (route === 'POST /rpc/save_plants' || route === 'POST /rpc/save_planting') {
       let body: { items?: unknown; plan?: unknown }

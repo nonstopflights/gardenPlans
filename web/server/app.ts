@@ -6,6 +6,17 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { sameSecret, sign, verify } from './session.js'
+import {
+  claudePhotoReader,
+  defaultLookup,
+  LinkError,
+  PHOTO_MAX_CHARS,
+  PHOTO_MEDIA_TYPES,
+  readLink,
+  type Lookup,
+  type PhotoMediaType,
+  type PhotoReader,
+} from './packet.js'
 
 export interface ServerEnv {
   GARDEN_API_URL: string
@@ -19,12 +30,18 @@ export interface ServerEnv {
   GARDEN_SCENE_PATH: string
   /** Absolute path of the built SPA (web/dist). */
   distDir: string
+  /** Optional: turns on reading seed packet photos. Sent only to the Claude API. */
+  ANTHROPIC_API_KEY?: string
 }
 
 export interface AppOptions {
   now?: () => number
   /** The address sign-in failures are counted against. */
   clientIp?: (c: Context) => string
+  /** Resolves a host name for the packet link reader (tests pass a fake). */
+  lookup?: Lookup
+  /** Reads a packet photo; defaults to Claude when ANTHROPIC_API_KEY is set. */
+  photoReader?: PhotoReader | null
 }
 
 export const SESSION_COOKIE = 'garden_session'
@@ -41,6 +58,7 @@ const ALLOWED_RPC: Record<string, 'GET' | 'POST'> = {
   save_plants: 'POST',
   save_planting: 'POST',
   save_trays: 'POST',
+  save_seeds: 'POST',
 }
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
@@ -57,6 +75,9 @@ export function createApp(env: ServerEnv, fetchFn: typeof fetch = fetch, opts: A
   const now = opts.now ?? Date.now
   const clientIp = opts.clientIp ?? defaultClientIp
   const failures = new Map<string, number[]>()
+  const lookup = opts.lookup ?? defaultLookup
+  const photoReader =
+    opts.photoReader !== undefined ? opts.photoReader : env.ANTHROPIC_API_KEY ? claudePhotoReader(env.ANTHROPIC_API_KEY) : null
   const app = new Hono()
 
   const signedIn = (c: Context): boolean => {
@@ -139,6 +160,55 @@ export function createApp(env: ServerEnv, fetchFn: typeof fetch = fetch, opts: A
       headers: { 'Content-Type': upstream.headers.get('content-type') ?? 'application/json' },
     })
   })
+
+  // ---------- seed packets ----------
+
+  app.get('/api/packet/status', c => c.json({ photo: photoReader !== null }))
+
+  app.post('/api/packet/link', async c => {
+    let url = ''
+    try {
+      const body = (await c.req.json()) as { url?: unknown }
+      if (typeof body.url === 'string') url = body.url.trim()
+    } catch {
+      // Falls through to the empty-link answer.
+    }
+    if (url === '') return c.json({ error: 'Paste a link to the seed’s shop page' }, 400)
+    try {
+      return c.json(await readLink(url, fetchFn, lookup))
+    } catch (err) {
+      if (err instanceof LinkError) return c.json({ error: err.message }, err.status)
+      return c.json({ error: 'That page could not be read' }, 502)
+    }
+  })
+
+  app.post('/api/packet/photo', async c => {
+    if (photoReader === null) return c.json({ error: 'Photo reading is off on this server' }, 501)
+    let image = ''
+    let mediaType = ''
+    try {
+      const body = (await c.req.json()) as { image?: unknown; mediaType?: unknown }
+      if (typeof body.image === 'string') image = body.image
+      if (typeof body.mediaType === 'string') mediaType = body.mediaType
+    } catch {
+      // Falls through to the missing-photo answer.
+    }
+    if (image === '' || !(PHOTO_MEDIA_TYPES as readonly string[]).includes(mediaType)) {
+      return c.json({ error: 'Send a JPEG, PNG, WebP or GIF photo' }, 400)
+    }
+    if (image.length > PHOTO_MAX_CHARS || !/^[A-Za-z0-9+/]+={0,2}$/.test(image)) {
+      return c.json({ error: 'That photo is too large or not an image' }, 400)
+    }
+    try {
+      const fields = await photoReader(image, mediaType as PhotoMediaType)
+      if (fields === null) return c.json({ error: 'That photo could not be read as a seed packet' }, 422)
+      return c.json(fields)
+    } catch {
+      // The reason stays on the server: it may name the key or the account.
+      return c.json({ error: 'The photo reader is not answering, try again or type it in' }, 502)
+    }
+  })
+
   app.all('/api/*', notFound)
 
   app.get('/data/scene.json', serveStatic({ path: env.GARDEN_SCENE_PATH }))

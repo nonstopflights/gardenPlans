@@ -20,6 +20,7 @@ export interface Api {
   /** Seed trays; null when the server has no garden_trays (before db/003). */
   getTrays(): Promise<Tray[] | null>
   saveTrays(items: Tray[]): Promise<void>
+  saveSeeds(items: Seed[]): Promise<void>
 }
 
 async function call(fetchFn: typeof fetch, path: string, init?: RequestInit): Promise<unknown> {
@@ -83,6 +84,9 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): Api {
     },
     async saveTrays(items) {
       await post(fetchFn, 'save_trays', { items })
+    },
+    async saveSeeds(items) {
+      await post(fetchFn, 'save_seeds', { items })
     },
   }
 }

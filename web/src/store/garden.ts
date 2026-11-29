@@ -1,5 +1,5 @@
 import type { Plant, Planting, Seed, StaticData, Tray } from '../data/types'
-import { validatePlanting, validatePlants, validateTrays } from '../data/validate'
+import { validatePlanting, validatePlants, validateSeeds, validateTrays } from '../data/validate'
 import { ApiError, type Api } from './api'
 
 export const PLAN_YEAR = 2027
@@ -20,8 +20,10 @@ export interface GardenState {
   static: StaticData | null
   plants: Plant[]
   planting: Planting | null
-  /** The seed library, read-only here. */
+  /** The seed library. */
   seeds: Seed[]
+  /** False until the server has garden_seeds (db/002): the library is then read-only. */
+  seedsOnServer: boolean
   trays: Tray[]
   /** False until the server has garden_trays (db/003_trays.sql): trays are then read-only. */
   traysOnServer: boolean
@@ -39,6 +41,7 @@ export interface GardenStore {
   editPlants(fn: (p: Plant[]) => Plant[]): void
   editPlanting(fn: (p: Planting) => Planting): void
   editTrays(fn: (t: Tray[]) => Tray[]): void
+  editSeeds(fn: (s: Seed[]) => Seed[]): void
   undo(): void
   redo(): void
   subscribe(cb: () => void): () => void
@@ -57,6 +60,7 @@ export interface GardenDeps {
 interface Snapshot {
   plants: Plant[]
   planting: Planting | null
+  seeds: Seed[]
   trays: Tray[]
 }
 
@@ -72,6 +76,7 @@ export function createGardenStore(deps: GardenDeps): GardenStore {
     plants: [],
     planting: null,
     seeds: [],
+    seedsOnServer: false,
     trays: [],
     traysOnServer: false,
     status: { kind: 'saved' },
@@ -86,6 +91,7 @@ export function createGardenStore(deps: GardenDeps): GardenStore {
   // What still has to reach the server.
   let dirtyPlants = false
   let dirtyPlanting = false
+  let dirtySeeds = false
   let dirtyTrays = false
   let saving = false
   let flushAgain = false
@@ -93,9 +99,9 @@ export function createGardenStore(deps: GardenDeps): GardenStore {
   let retryTimer: TimerId | null = null
   let recheckTimer: TimerId | null = null
 
-  const dirty = () => dirtyPlants || dirtyPlanting || dirtyTrays
+  const dirty = () => dirtyPlants || dirtyPlanting || dirtySeeds || dirtyTrays
   const pending = () => dirty() || saving
-  const snapshot = (): Snapshot => ({ plants: state.plants, planting: state.planting, trays: state.trays })
+  const snapshot = (): Snapshot => ({ plants: state.plants, planting: state.planting, seeds: state.seeds, trays: state.trays })
 
   function set(patch: Partial<GardenState>) {
     state = { ...state, ...patch, canUndo: undoStack.length > 0, canRedo: redoStack.length > 0 }
@@ -107,7 +113,8 @@ export function createGardenStore(deps: GardenDeps): GardenStore {
     return [
       ...validatePlants(s.plants, bedIds),
       ...(s.planting ? validatePlanting(s.planting, bedIds) : []),
-      ...validateTrays(s.trays, state.seeds.map(seed => seed.id)),
+      ...validateSeeds(s.seeds),
+      ...validateTrays(s.trays, s.seeds.map(seed => seed.id)),
     ]
   }
 
@@ -142,12 +149,15 @@ export function createGardenStore(deps: GardenDeps): GardenStore {
     set({ status: { kind: 'saving' } })
     const plants = state.plants
     const planting = state.planting
+    const seeds = state.seeds
     const trays = state.trays
     let sendPlants = dirtyPlants
     let sendPlanting = dirtyPlanting && planting !== null
+    let sendSeeds = dirtySeeds && state.seedsOnServer
     let sendTrays = dirtyTrays && state.traysOnServer
     dirtyPlants = false
     dirtyPlanting = false
+    dirtySeeds = false
     dirtyTrays = false
     try {
       if (sendPlants) {
@@ -158,6 +168,11 @@ export function createGardenStore(deps: GardenDeps): GardenStore {
         await api.savePlanting(planting!)
         sendPlanting = false
       }
+      // Seeds before trays: a tray may name a seed that is new in this save.
+      if (sendSeeds) {
+        await api.saveSeeds(seeds)
+        sendSeeds = false
+      }
       if (sendTrays) {
         await api.saveTrays(trays)
         sendTrays = false
@@ -166,6 +181,7 @@ export function createGardenStore(deps: GardenDeps): GardenStore {
       // Keep the draft: whatever didn't reach the server is still to be saved.
       dirtyPlants ||= sendPlants
       dirtyPlanting ||= sendPlanting
+      dirtySeeds ||= sendSeeds
       dirtyTrays ||= sendTrays
       saving = false
       flushAgain = false
@@ -234,6 +250,7 @@ export function createGardenStore(deps: GardenDeps): GardenStore {
           plants: data.plants,
           planting: data.planting,
           seeds: data.seeds,
+          seedsOnServer: false,
           trays: data.trays,
           traysOnServer: false,
           online: false,
@@ -247,8 +264,9 @@ export function createGardenStore(deps: GardenDeps): GardenStore {
     }
     recheckTimer = cancel(recheckTimer)
     const traysOnServer = trays !== null
+    const seedsOnServer = seeds !== null
     if (pending()) {
-      set({ online: true, seeds: seeds ?? data.seeds, traysOnServer })
+      set({ online: true, seedsOnServer, traysOnServer })
       await flush()
       return
     }
@@ -261,6 +279,7 @@ export function createGardenStore(deps: GardenDeps): GardenStore {
       plants,
       planting: planting ?? data.planting,
       seeds: seeds ?? data.seeds,
+      seedsOnServer,
       trays: trays ?? data.trays,
       traysOnServer,
       online: true,
@@ -280,6 +299,7 @@ export function createGardenStore(deps: GardenDeps): GardenStore {
   function apply(next: Snapshot) {
     if (next.plants !== state.plants) dirtyPlants = true
     if (next.planting !== state.planting) dirtyPlanting = true
+    if (next.seeds !== state.seeds) dirtySeeds = true
     if (next.trays !== state.trays) dirtyTrays = true
     const found = problemsFor(next)
     const status: SaveStatus =
@@ -288,7 +308,7 @@ export function createGardenStore(deps: GardenDeps): GardenStore {
         : found.length > 0
           ? { kind: 'invalid', message: found[0] }
           : { kind: 'saving' }
-    set({ plants: next.plants, planting: next.planting, trays: next.trays, status })
+    set({ plants: next.plants, planting: next.planting, seeds: next.seeds, trays: next.trays, status })
     schedule()
   }
 
@@ -321,6 +341,11 @@ export function createGardenStore(deps: GardenDeps): GardenStore {
     editTrays(fn) {
       if (!state.traysOnServer) return
       edit({ ...snapshot(), trays: fn(state.trays) })
+    },
+
+    editSeeds(fn) {
+      if (!state.seedsOnServer) return
+      edit({ ...snapshot(), seeds: fn(state.seeds) })
     },
 
     undo() {

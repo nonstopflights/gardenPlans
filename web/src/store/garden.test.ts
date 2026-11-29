@@ -25,6 +25,7 @@ interface FakeApi extends GardenApi {
   getSeeds: Fn<GardenApi['getSeeds']>
   getTrays: Fn<GardenApi['getTrays']>
   saveTrays: Fn<GardenApi['saveTrays']>
+  saveSeeds: Fn<GardenApi['saveSeeds']>
 }
 
 function fakeApi(): FakeApi {
@@ -36,6 +37,7 @@ function fakeApi(): FakeApi {
     getSeeds: vi.fn<GardenApi['getSeeds']>(async () => structuredClone(fileSeeds)),
     getTrays: vi.fn<GardenApi['getTrays']>(async () => []),
     saveTrays: vi.fn<GardenApi['saveTrays']>(async () => {}),
+    saveSeeds: vi.fn<GardenApi['saveSeeds']>(async () => {}),
   }
 }
 

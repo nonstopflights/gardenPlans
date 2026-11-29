@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { useGarden } from '../store/useGarden'
 import { localToUtcMs, solarPosition } from '../sun/solar'
 import { DAYS_IN_YEAR, WALK_YEAR, dateOf, defaultDay, formatTime } from '../walk/time'
-import { DAY_END, DAY_START, VIEW_NAMES, createWalk, type TerrainFile, type ViewName, type Walk as WalkScene } from '../walk/scene'
+import { DAY_END, DAY_START, STILL_SAMPLES, VIEW_NAMES, createWalk, type TerrainFile, type ViewName, type Walk as WalkScene } from '../walk/scene'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const YEAR = WALK_YEAR
@@ -37,6 +37,7 @@ export function Walk() {
   const [minutes, setMinutes] = useState(10 * 60)
   const [playing, setPlaying] = useState(false)
   const [view, setView] = useState<ViewName>('overview')
+  const [still, setStill] = useState<number | null>(null)
   const [month, day] = dateOf(doy)
   const timeRef = useRef({ month, day, minutes })
   timeRef.current = { month, day, minutes }
@@ -59,6 +60,7 @@ export function Walk() {
             onError: () => setPhase({ kind: 'error' }),
             onTime: m => setMinutes(m),
             onPlayingChange: p => setPlaying(p),
+            onStill: n => setStill(n === null ? null : Math.floor(n)),
             reducedMotion,
           },
         )
@@ -91,6 +93,27 @@ export function Walk() {
     if (!walk) return
     if (playing) walk.stop()
     else walk.play()
+  }
+
+  function toggleStill() {
+    const walk = walkRef.current
+    if (!walk) return
+    if (still === null) walk.renderStill()
+    else walk.stopStill()
+  }
+
+  function saveStill() {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const t = timeRef.current
+    canvas.toBlob(blob => {
+      if (!blob) return
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `garden-${MONTHS[t.month - 1].toLowerCase()}-${t.day}-${formatTime(t.minutes).replace(/[^0-9a-z]+/gi, '')}.png`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    }, 'image/png')
   }
 
   const pct = phase.kind === 'loading' ? Math.round(phase.progress * 100) : 100
@@ -131,6 +154,23 @@ export function Walk() {
             <button type="button" className="down" aria-label="Step back" onClick={() => walkRef.current?.step(-1, 0)}>
               <Arrow rotate={180} />
             </button>
+          </div>
+        )}
+        {phase.kind === 'ready' && (
+          <div className="walk-still">
+            <button type="button" className="walk-still-go" aria-pressed={still !== null} onClick={toggleStill}>
+              {still === null ? 'Render view' : 'Back to live'}
+            </button>
+            {still !== null && (
+              <>
+                <span className="walk-still-status" aria-live="polite">
+                  {still >= STILL_SAMPLES ? 'Done' : `Rendering · ${still} / ${STILL_SAMPLES}`}
+                </span>
+                <button type="button" onClick={saveStill} disabled={still < 1}>
+                  Save image
+                </button>
+              </>
+            )}
           </div>
         )}
         {phase.kind === 'loading' && (

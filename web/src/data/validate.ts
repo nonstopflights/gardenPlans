@@ -1,4 +1,4 @@
-import { CELL_STATES, SEASONS, type Plant, type Planting, type Slot, type Tray } from './types'
+import { CELL_STATES, SEASONS, type Plant, type Planting, type Seed, type Slot, type Tray } from './types'
 
 // Ported from GardenValidator (app/Sources/GardenKit/GardenRepository.swift). Messages and
 // their order must match: plants in order, then the plan's beds, then beds with no plan.
@@ -98,6 +98,25 @@ export function validateTrays(trays: Tray[], seedIds: string[]): string[] {
       if (seeds.size > 0 && !seeds.has(c.seed)) found.push(`${name}: cell ${c.cell} has unknown seed ${c.seed}`)
       if (!CELL_STATES.includes(c.state)) found.push(`${name}: cell ${c.cell} has unknown state ${c.state}`)
     }
+  }
+  return found
+}
+
+const SEED_STATUSES: readonly Seed['status'][] = ['current', 'want', 'past']
+const HEIGHTS = ['tall', 'medium', 'short']
+
+/** The seed library (contract 1.3.0); what db/002 save_seeds needs to store a row. */
+export function validateSeeds(seeds: Seed[]): string[] {
+  const found: string[] = []
+  const seen = new Set<string>()
+  for (const seed of seeds) {
+    const name = isBlank(seed.variety) ? seed.name : `${seed.name} ${seed.variety}`
+    if (!ID_PATTERN.test(seed.id)) found.push(`Seed id "${seed.id}" must be lower-case letters, digits and dashes`)
+    if (seen.has(seed.id)) found.push(`Two seeds share the id ${seed.id}`)
+    seen.add(seed.id)
+    if (isBlank(seed.name)) found.push(`A seed (${seed.id}) has no name`)
+    if (!SEED_STATUSES.includes(seed.status)) found.push(`${name}: status must be current, want or past`)
+    if (seed.height !== undefined && !HEIGHTS.includes(seed.height)) found.push(`${name}: height must be tall, medium or short`)
   }
   return found
 }

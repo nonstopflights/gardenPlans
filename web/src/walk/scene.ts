@@ -3,8 +3,21 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { Sky } from 'three/addons/objects/Sky.js'
+import {
+  BloomEffect,
+  EffectComposer,
+  EffectPass,
+  RenderPass,
+  SMAAEffect,
+  ToneMappingEffect,
+  ToneMappingMode,
+  VignetteEffect,
+} from 'postprocessing'
+import { N8AOPostPass } from 'n8ao'
 import { makeModel } from '../sun/shadow'
 import { localToUtcMs, solarPosition } from '../sun/solar'
+import { createPathTrace, type PathTrace } from './pathtrace'
 
 const RAD = Math.PI / 180
 /** The bed frame's u axis bearing is 133°; the scan is turned 43° to match. */
@@ -12,6 +25,9 @@ const PHI = 43
 const TH = 133 * RAD
 const UE: [number, number] = [Math.sin(TH), Math.cos(TH)]
 const VE: [number, number] = [Math.sin(TH - Math.PI / 2), Math.cos(TH - Math.PI / 2)]
+
+/** The still stops refining here; past this the noise is gone and the GPU can rest. */
+export const STILL_SAMPLES = 200
 
 /** Play day runs from 05:00 to 21:00. */
 export const DAY_START = 5 * 60
@@ -76,6 +92,8 @@ export interface WalkOptions {
   /** The clock moved while playing (minutes after local midnight). */
   onTime?(minutes: number): void
   onPlayingChange?(playing: boolean): void
+  /** The path-traced still: sample count while it refines, null when back to the live view. */
+  onStill?(samples: number | null): void
   /** Jump instead of animating, and step the clock in half hours when playing. */
   reducedMotion?: boolean
   sky?: string
@@ -89,6 +107,9 @@ export interface Walk {
   setView(view: ViewName): void
   /** Walk mode: move by whole steps (forward, right), for the on-screen pad. */
   step(forward: number, right: number): void
+  /** Path-trace the current view in place; any movement or change returns to the live view. */
+  renderStill(): void
+  stopStill(): void
   dispose(): void
 }
 
@@ -103,7 +124,13 @@ export function sunDirection(y: number, m: number, d: number, minutes: number, l
   return [Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)]
 }
 
-const uv2en = (u: number, v: number): [number, number] => [u * UE[0] + v * VE[0], u * UE[1] + v * VE[1]]
+const DAY_HAZE = new THREE.Color('#c4d3de')
+const DUSK_HAZE = new THREE.Color('#d9b394')
+const NIGHT_HAZE = new THREE.Color('#2b3442')
+const DAY_FILL = new THREE.Color('#eef4ff')
+const DUSK_FILL = new THREE.Color('#ffd9b8')
+
+const uv2en =(u: number, v: number): [number, number] => [u * UE[0] + v * VE[0], u * UE[1] + v * VE[1]]
 const W3 = (E: number, N: number, y: number) => new THREE.Vector3(E, y, -N)
 const at = (u: number, v: number, y: number) => {
   const [E, N] = uv2en(u, v)
@@ -140,22 +167,25 @@ function dropArtifacts(g: THREE.BufferGeometry) {
   g.setIndex(keep)
 }
 
-function buildTerrain(T: TerrainFile, scene: THREE.Scene): THREE.Mesh {
-  const yb = new Int16Array(decodeB64(T.y).buffer)
-  const cb = decodeB64(T.c)
+/** Ground classes in terrain.json that are tree canopy (the woods, big trees, the hedge line). */
+const CANOPY = new Set([1, 2, 3])
+/** Class 4 is mixed shrubs and small trees: canopy only where it stands this far above the ground. */
+const SHRUB_LIFT = 1.5
+
+/** Row-major grid of the same size as the terrain, built from per-cell values. */
+function gridGeometry(T: TerrainFile, height: (k: number) => number, color?: (k: number) => THREE.Color): THREE.BufferGeometry {
   const pos = new Float32Array(T.W * T.H * 3)
-  const col = new Float32Array(T.W * T.H * 3)
-  const PAL: Record<number, string> = { 0: '#7d9566', 1: '#4d6a3c', 2: '#6a8448', 3: '#3b5a4c', 4: '#2f4b36', 5: '#8f9497' }
-  const pal: Record<number, THREE.Color> = {}
-  for (const [k, v] of Object.entries(PAL)) pal[Number(k)] = new THREE.Color(v)
+  const col = color ? new Float32Array(T.W * T.H * 3) : null
   for (let i = 0; i < T.H; i++)
     for (let j = 0; j < T.W; j++) {
       const k = i * T.W + j
       const E = T.E0 + (j + 0.5) * T.res
       const N = T.N1 - (i + 0.5) * T.res
-      pos.set([E, yb[k] / 100, -N], k * 3)
-      const c = pal[cb[k]] ?? pal[0]
-      col.set([c.r, c.g, c.b], k * 3)
+      pos.set([E, height(k), -N], k * 3)
+      if (col && color) {
+        const c = color(k)
+        col.set([c.r, c.g, c.b], k * 3)
+      }
     }
   const idx: number[] = []
   for (let i = 0; i < T.H - 1; i++)
@@ -168,14 +198,149 @@ function buildTerrain(T: TerrainFile, scene: THREE.Scene): THREE.Mesh {
     }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3))
   g.setIndex(idx)
   g.computeVertexNormals()
-  const ground = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }))
+  return g
+}
+
+/**
+ * Bare-earth heights: canopy cells take the ground height spread in from their open neighbours,
+ * so the woods sit on a forest floor instead of a 16 m plateau with sheer sides.
+ */
+export function bareEarth(W: number, H: number, top: Float32Array, canopy: Uint8Array): Float32Array {
+  const out = Float32Array.from(top)
+  let known = Uint8Array.from(canopy, c => (c ? 0 : 1))
+  let left = known.reduce((n, v) => n + (v ? 0 : 1), 0)
+  while (left > 0) {
+    const next = Uint8Array.from(known)
+    let filled = 0
+    for (let i = 0; i < H; i++)
+      for (let j = 0; j < W; j++) {
+        const k = i * W + j
+        if (known[k]) continue
+        let sum = 0
+        let n = 0
+        for (const [ok, nb] of [
+          [j > 0, k - 1],
+          [j < W - 1, k + 1],
+          [i > 0, k - W],
+          [i < H - 1, k + W],
+        ] as const)
+          if (ok && known[nb]) {
+            sum += out[nb]
+            n++
+          }
+        if (!n) continue
+        out[k] = sum / n
+        next[k] = 1
+        filled++
+      }
+    if (!filled) break
+    known = next
+    left -= filled
+  }
+  return out
+}
+
+/** Small repeatable hash in [0, 1) so the woods look the same on every load. */
+const hash = (a: number, b: number) => {
+  const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453
+  return s - Math.floor(s)
+}
+
+/**
+ * The canopy as rounded tree crowns on the forest floor, one every few metres, sized from the
+ * height model. They see through to the sky between them instead of forming a solid wall.
+ */
+function addWoods(T: TerrainFile, top: Float32Array, earth: Float32Array, canopy: Uint8Array, scene: THREE.Scene) {
+  const step = Math.max(1, Math.round(3 / T.res))
+  const spots: { E: number; N: number; g: number; h: number }[] = []
+  for (let i = 0; i < T.H; i += step)
+    for (let j = 0; j < T.W; j += step) {
+      const ii = Math.min(T.H - 1, i + Math.floor(hash(i, j) * step))
+      const jj = Math.min(T.W - 1, j + Math.floor(hash(j, i) * step))
+      const k = ii * T.W + jj
+      if (!canopy[k]) continue
+      const h = top[k] - earth[k]
+      if (h < 1.5) continue
+      spots.push({ E: T.E0 + (jj + 0.5) * T.res, N: T.N1 - (ii + 0.5) * T.res, g: earth[k], h })
+    }
+  if (!spots.length) return
+  const crowns = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(1, 2),
+    new THREE.MeshLambertMaterial({ color: '#ffffff' }),
+    spots.length,
+  )
+  const trunks = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.12, 0.2, 1, 6).translate(0, 0.5, 0),
+    new THREE.MeshLambertMaterial({ color: '#4a3b2c' }),
+    spots.length,
+  )
+  const m = new THREE.Matrix4()
+  const q = new THREE.Quaternion()
+  const tint = new THREE.Color()
+  const greens = ['#4d6a3c', '#45633a', '#5a7444', '#3f5a36'].map(c => new THREE.Color(c))
+  spots.forEach(({ E, N, g, h }, n) => {
+    const r = Math.min(4.5, Math.max(1.6, h * 0.28)) * (0.85 + hash(E, N) * 0.3)
+    const ry = Math.min(r * 1.25, h * 0.45)
+    const cy = g + h - ry
+    m.compose(W3(E, N, cy), q, new THREE.Vector3(r, ry, r))
+    crowns.setMatrixAt(n, m)
+    tint.copy(greens[n % greens.length]).offsetHSL(0, 0, (hash(N, E) - 0.5) * 0.06)
+    crowns.setColorAt(n, tint)
+    m.compose(W3(E, N, g), q, new THREE.Vector3(1, Math.max(0.5, cy - g), 1))
+    trunks.setMatrixAt(n, m)
+  })
+  // Shadows come from the hidden canopy surface, so the crowns only receive.
+  crowns.receiveShadow = true
+  trunks.receiveShadow = true
+  crowns.name = 'woods'
+  scene.add(crowns, trunks)
+}
+
+function buildTerrain(T: TerrainFile, scene: THREE.Scene): THREE.Mesh {
+  const yb = new Int16Array(decodeB64(T.y).buffer)
+  const cb = decodeB64(T.c)
+  const n = T.W * T.H
+  const top = new Float32Array(n)
+  for (let k = 0; k < n; k++) top[k] = yb[k] / 100
+
+  // Which cells are canopy. Shrub cells count when they stand well above the open ground.
+  let openSum = 0
+  let openN = 0
+  for (let k = 0; k < n; k++)
+    if (cb[k] === 0) {
+      openSum += top[k]
+      openN++
+    }
+  const lawn = openN ? openSum / openN : 0
+  const canopy = new Uint8Array(n)
+  for (let k = 0; k < n; k++) canopy[k] = CANOPY.has(cb[k]) || (cb[k] === 4 && top[k] > lawn + SHRUB_LIFT) ? 1 : 0
+  const earth = bareEarth(T.W, T.H, top, canopy)
+
+  const PAL: Record<number, string> = { 0: '#7d9566', 1: '#4d6a3c', 2: '#6a8448', 3: '#3b5a4c', 4: '#2f4b36', 5: '#8f9497' }
+  const pal: Record<number, THREE.Color> = {}
+  for (const [k, v] of Object.entries(PAL)) pal[Number(k)] = new THREE.Color(v)
+  const floor = new THREE.Color('#55663f')
+  const ground = new THREE.Mesh(
+    gridGeometry(T, k => earth[k], k => (canopy[k] ? floor : (pal[cb[k]] ?? pal[0]))),
+    new THREE.MeshLambertMaterial({ vertexColors: true }),
+  )
   ground.castShadow = true
   ground.receiveShadow = true
   ground.name = 'terrain'
   scene.add(ground)
+
+  // The true canopy surface still casts the shadows, unseen, so the sun study is unchanged.
+  const shade = new THREE.Mesh(
+    gridGeometry(T, k => top[k]),
+    new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
+  )
+  shade.castShadow = true
+  scene.add(shade)
+
+  addWoods(T, top, earth, canopy, scene)
 
   // The tree beside the shed: crown with a clear trunk below 4 m (unconfirmed).
   const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshLambertMaterial({ color: '#5d7a44' }))
@@ -215,16 +380,31 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
   let disposed = false
 
   // ---------- renderer / scene ----------
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+  // Antialiasing comes from SMAA in the post chain, so the canvas itself skips MSAA.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, stencil: false, preserveDrawingBuffer: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.outputColorSpace = THREE.SRGBColorSpace
   const scene = new THREE.Scene()
-  const sky = new THREE.Color(opts.sky ?? '#dfe6ea')
-  scene.background = sky
-  scene.fog = new THREE.Fog(sky, 90, 260)
+  const fogColor = new THREE.Color(opts.sky ?? '#dfe6ea')
+  scene.fog = new THREE.Fog(fogColor, 90, 320)
   const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 800)
+
+  // Physical (Preetham) sky driven by the real sun position: dawn glow, blue noon, dusk.
+  const skyDome = new Sky()
+  skyDome.scale.setScalar(5000)
+  skyDome.frustumCulled = false
+  const skyMat = skyDome.material as THREE.ShaderMaterial
+  skyMat.uniforms.exposure = { value: 0.45 }
+  skyMat.fragmentShader = skyMat.fragmentShader
+    .replace('void main() {', 'uniform float exposure;\nvoid main() {')
+    .replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( retColor * exposure, 1.0 );')
+  skyMat.uniforms.turbidity.value = 6
+  skyMat.uniforms.rayleigh.value = 1.6
+  skyMat.uniforms.mieCoefficient.value = 0.004
+  skyMat.uniforms.mieDirectionalG.value = 0.82
+  scene.add(skyDome)
   const hemi = new THREE.HemisphereLight(0xeef4ff, 0x5b6b4b, 1.15)
   scene.add(hemi)
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.0)
@@ -244,6 +424,28 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
   scene.add(sun, sun.target)
 
   const terrain = buildTerrain(T, scene)
+
+  // ---------- post: ambient occlusion, gentle bloom on the sun, filmic tone mapping ----------
+  const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType })
+  composer.addPass(new RenderPass(scene, camera))
+  const small = Math.min(window.innerWidth, window.innerHeight) < 700
+  const ao = new N8AOPostPass(scene, camera, canvas.clientWidth || 1, canvas.clientHeight || 1)
+  ao.setQualityMode(small ? 'Performance' : 'Medium')
+  ao.configuration.aoRadius = 2.2
+  ao.configuration.distanceFalloff = 1.2
+  ao.configuration.intensity = 2.6
+  ao.configuration.halfRes = small
+  ao.configuration.gammaCorrection = false
+  composer.addPass(ao)
+  composer.addPass(
+    new EffectPass(
+      camera,
+      new BloomEffect({ intensity: 0.55, luminanceThreshold: 0.92, luminanceSmoothing: 0.2, mipmapBlur: true }),
+      new ToneMappingEffect({ mode: ToneMappingMode.AGX }),
+      new VignetteEffect({ offset: 0.32, darkness: 0.42 }),
+      new SMAAEffect(),
+    ),
+  )
 
   // ---------- beds: pick boxes and name tags ----------
   const pickMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
@@ -357,6 +559,7 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
   // Walk input: drag to look, tap to walk there (or open a bed), WASD / arrows to move.
   let drag: { x: number; y: number; moved: boolean; yaw: number; pitch: number } | null = null
   const onDown = (e: PointerEvent) => {
+    stopStill()
     drag = { x: e.clientX, y: e.clientY, moved: false, yaw, pitch }
   }
   canvas.addEventListener('pointerdown', onDown)
@@ -402,7 +605,10 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
   const keys: Record<string, boolean> = {}
   const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
   listen(window, 'keydown', e => {
-    if (!typing(e.target)) keys[e.key.toLowerCase()] = true
+    if (typing(e.target)) return
+    const k = e.key.toLowerCase()
+    keys[k] = true
+    if (mode === 'walk' && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) stopStill()
   })
   listen(window, 'keyup', e => {
     keys[e.key.toLowerCase()] = false
@@ -440,10 +646,43 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
     const dir = new THREE.Vector3((x / h) * Math.cos(alt), Math.sin(alt), (z / h) * Math.cos(alt))
     sun.position.copy(CENTER).addScaledVector(dir, 150)
     const k = Math.min(1, Math.max(0, altDeg / 12))
-    sun.intensity = 2.9 * k
-    hemi.intensity = 0.5 + 0.3 * k
+    sun.intensity = 3.4 * k
+    hemi.intensity = 0.55 + 0.45 * k
     sun.color.setHSL(0.1, 0.9, 0.55 + 0.4 * k)
+    // The sky uses the true direction, so it keeps glowing after the light is clamped at the horizon.
+    skyMat.uniforms.sunPosition.value.set(x, y, z)
+    // Fog and sky fill follow the time of day: night blue, warm low sun, pale midday haze.
+    const night = Math.min(1, Math.max(0, -altDeg / 8))
+    fogColor.lerpColors(DUSK_HAZE, DAY_HAZE, k).lerp(NIGHT_HAZE, night)
+    hemi.color.lerpColors(DUSK_FILL, DAY_FILL, k)
   }
+  // ---------- path-traced still ----------
+  let tracer: PathTrace | null = null
+  let still = false
+  let stillShown = -1
+  let stillAt = 0
+  function renderStill() {
+    if (disposed) return
+    stop()
+    if (anim) {
+      camera.position.copy(anim.pos)
+      if (mode === 'orbit' && anim.tgt) controls.target.copy(anim.tgt)
+      anim = null
+    }
+    if (mode === 'walk') camera.lookAt(v3.copy(camera.position).add(look))
+    else controls.update()
+    tracer ??= createPathTrace({ renderer, scene, camera, sky: skyDome, sun, rasterize: () => composer.render(0) })
+    tracer.start()
+    still = true
+    stillShown = -1
+    opts.onStill?.(0)
+  }
+  function stopStill() {
+    if (!still) return
+    still = false
+    opts.onStill?.(null)
+  }
+
   function stop() {
     if (!playing) return
     playing = false
@@ -452,9 +691,11 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
 
   // ---------- loop ----------
   const resize = () => {
+    stopStill()
     const w = canvas.clientWidth || 1
     const h = canvas.clientHeight || 1
     renderer.setSize(w, h, false)
+    composer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
   }
@@ -480,10 +721,12 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
       }
     }
     walkKeys(dt)
-    if (mode === 'walk') {
-      look.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
-      camera.lookAt(v3.copy(camera.position).add(look))
-    } else controls.update()
+    look.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
+    // The traced still holds the camera exactly where it was, so orbit damping waits.
+    if (still) {
+      /* camera frozen */
+    } else if (mode === 'walk') camera.lookAt(v3.copy(camera.position).add(look))
+    else controls.update()
     if (playing) {
       playAcc += dt
       if (playAcc > (reduce ? 0.4 : 0.06)) {
@@ -515,7 +758,17 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
       b.tag.style.left = `${((v3.x + 1) / 2) * w}px`
       b.tag.style.top = `${((1 - v3.y) / 2) * h}px`
     }
-    renderer.render(scene, camera)
+    if (still && tracer) {
+      // Past the cap the last frame stays on the canvas (preserveDrawingBuffer) and the GPU idles.
+      if (stillShown < STILL_SAMPLES) {
+        const n = tracer.sample()
+        if (n !== stillShown && (now - stillAt > 200 || n >= STILL_SAMPLES)) {
+          stillAt = now
+          opts.onStill?.(Math.min(n, STILL_SAMPLES))
+        }
+        stillShown = n
+      }
+    } else composer.render(dt)
     raf = requestAnimationFrame(frame)
   }
 
@@ -525,6 +778,7 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
 
   return {
     setTime(y, m, d, mins) {
+      stopStill()
       day = [y, m, d]
       minutes = Math.max(DAY_START, Math.min(DAY_END, mins))
       updateSun()
@@ -532,6 +786,7 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
     play() {
       if (playing) return
       if (minutes >= DAY_END) minutes = DAY_START
+      stopStill()
       playing = true
       playAcc = 0
       updateSun()
@@ -539,10 +794,14 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
       opts.onPlayingChange?.(true)
     },
     stop,
+    renderStill,
+    stopStill,
     setView(k) {
+      stopStill()
       setView(k)
     },
     step(forward, right) {
+      stopStill()
       if (mode !== 'walk') setView('walk', true)
       const pos = camera.position.clone().addScaledVector(forwardOf(), forward).addScaledVector(rightOf(), right)
       walkTo(pos)
@@ -556,6 +815,8 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
       for (const c of cleanups) c()
       controls.dispose()
       for (const b of beds) b.tag?.remove()
+      composer.dispose()
+      tracer?.dispose()
       disposeTree(scene)
       sun.dispose()
       renderer.renderLists.dispose()

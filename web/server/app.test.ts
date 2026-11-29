@@ -178,7 +178,15 @@ describe('RPC proxy', () => {
       'GET https://upstream.test/rpc/garden_trays',
       'POST https://upstream.test/rpc/save_trays',
     ])
-    expect((await send(app, '/api/rpc/save_seeds', { method: 'POST', headers: { cookie } })).res.status).toBe(404)
+    const seeds = await send(app, '/api/rpc/save_seeds', {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: '{"items":[]}',
+    })
+    expect(seeds.res.status).toBe(200)
+    expect(calls.at(-1)?.url).toBe('https://upstream.test/rpc/save_seeds')
+    // Journal and photo saves stay off.
+    expect((await send(app, '/api/rpc/save_journal', { method: 'POST', headers: { cookie } })).res.status).toBe(404)
   })
 
   it('needs a valid, unexpired session', async () => {

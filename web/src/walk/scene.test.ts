@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sunDirection } from './scene'
+import { bareEarth, sunDirection } from './scene'
 
 const LAT = 39.93198
 const LON = -76.28046
@@ -25,5 +25,18 @@ describe('sunDirection', () => {
     const [xe] = sunDirection(2026, 6, 21, 18 * 60, LAT, LON)
     expect(xm).toBeGreaterThan(0)
     expect(xe).toBeLessThan(0)
+  })
+})
+
+describe('bareEarth', () => {
+  it('lowers canopy cells to the ground spread in from their open neighbours', () => {
+    // 4×1 strip: open ground at 2 m and 4 m, a 16 m canopy between them.
+    const out = bareEarth(4, 1, Float32Array.from([2, 16, 16, 4]), Uint8Array.from([0, 1, 1, 0]))
+    expect(Array.from(out)).toEqual([2, 2, 4, 4])
+  })
+
+  it('leaves heights alone when nothing is canopy', () => {
+    const top = Float32Array.from([1, 2, 3, 4])
+    expect(Array.from(bareEarth(2, 2, top, new Uint8Array(4)))).toEqual([1, 2, 3, 4])
   })
 })

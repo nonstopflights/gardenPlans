@@ -90,9 +90,9 @@ test('sow a seed tray by dragging, check it, and keep it after a reload', async 
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 })
     await page.mouse.up()
   }
-  await page.getByLabel('Seed').selectOption('tomato-mushroom-basket')
+  await page.getByLabel('Seed', { exact: true }).selectOption('tomato-mushroom-basket')
   await drag(0, 5)
-  await page.getByLabel('Seed').selectOption({ index: 3 })
+  await page.getByLabel('Seed', { exact: true }).selectOption({ index: 3 })
   await drag(12, 17)
   await expect(grid.locator('[data-state="sown"]')).toHaveCount(12)
 
@@ -108,4 +108,29 @@ test('sow a seed tray by dragging, check it, and keep it after a reload', async 
   await expect(page.getByRole('grid', { name: 'Tray 1 cells' }).locator('[data-state="up"]')).toHaveCount(4)
   const shots = process.env.SHOTS_DIR
   if (shots) await page.screenshot({ path: `${shots}/trays-${info.project.name}.png`, fullPage: true })
+})
+
+test('type a packet into the seed library and move it to want', async ({ page }, info) => {
+  await page.goto('/seeds')
+  await page.getByLabel('Passphrase').fill(E2E_PASSWORD)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByRole('button', { name: 'Type it' }).click()
+  await page.getByLabel('Packet words').fill("Jimmy Nardello Sweet Italian Frying Pepper - Johnny's Selected Seeds\nDays to maturity: 75\nPlant spacing 12-18 inches")
+  await page.getByRole('button', { name: 'Read the words' }).click()
+
+  const form = page.getByRole('form', { name: 'Check the packet' })
+  await expect(form.getByLabel('Crop')).toHaveValue('Pepper')
+  await expect(form.getByRole('group', { name: 'Sun fit' })).toContainText('h of summer sun')
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/seeds-review-${info.project.name}.png`, fullPage: true })
+  await form.getByRole('button', { name: 'Add to library' }).click()
+  await expect(pill(page)).toHaveText(/Saved/)
+  const saved = mock.saves.filter(s => s.rpc === 'save_seeds').at(-1)?.body as { items: { id: string; status: string }[] }
+  expect(saved.items.find(s => s.id.startsWith('pepper-jimmy-nardello'))?.status).toBe('current')
+
+  await page.reload()
+  const library = page.getByRole('region', { name: 'Seed library' })
+  await library.getByLabel('Find a seed').fill('nardello')
+  await expect(library.getByText('Jimmy Nardello Sweet Italian Frying')).toBeVisible()
+  const shots = process.env.SHOTS_DIR
+  if (shots) await page.screenshot({ path: `${shots}/seeds-${info.project.name}.png`, fullPage: true })
 })

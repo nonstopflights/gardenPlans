@@ -29,6 +29,7 @@ const env: ServerEnv = {
   GARDEN_DATA_DIR: path.resolve(process.env.GARDEN_DATA_DIR || '../data'),
   GARDEN_SCENE_PATH: path.resolve(process.env.GARDEN_SCENE_PATH || '../scan/scene.json'),
   distDir: path.resolve(here, '../dist'),
+  ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || undefined,
 }
 const port = Number(process.env.PORT || 8787)
 

@@ -13,12 +13,18 @@
     "start": "node dist-server/index.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.13.0",
     "@hono/node-server": "^2.1.8",
     "hono": "^4.13.19",
+    "n8ao": "2.0.1",
+    "postprocessing": "6.39.6",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router": "^7.18.5",
-    "three": "0.169.0"
+    "three": "0.169.0",
+    "three-gpu-pathtracer": "0.0.23",
+    "three-mesh-bvh": "0.8.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",

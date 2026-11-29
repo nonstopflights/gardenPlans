@@ -18,6 +18,7 @@ export function fileApi(): GardenApi {
     getSeeds: vi.fn(async () => structuredClone(fileSeeds)),
     getTrays: vi.fn(async () => [] as Tray[]),
     saveTrays: vi.fn(async () => {}),
+    saveSeeds: vi.fn(async () => {}),
   }
 }
 
@@ -35,6 +36,7 @@ export function fakeStore(patch: Partial<GardenState> = {}) {
     plants: [],
     planting: null,
     seeds: [],
+    seedsOnServer: true,
     trays: [],
     traysOnServer: true,
     status: { kind: 'saved' },
@@ -51,6 +53,7 @@ export function fakeStore(patch: Partial<GardenState> = {}) {
     editPlants: vi.fn(),
     editPlanting: vi.fn(),
     editTrays: vi.fn(),
+    editSeeds: vi.fn(),
     undo: vi.fn(),
     redo: vi.fn(),
     subscribe(cb: () => void) {
