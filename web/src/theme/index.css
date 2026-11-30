@@ -1,0 +1,46 @@
+/* One entry for all styles.
+   The app's own CSS sits in the `legacy` layer, so Tailwind utilities (shadcn/ui)
+   win when both apply. Tailwind's preflight is left out: the app has its own base.
+   Utilities are generated only for files listed with @source, so class names the
+   older screens use (card, tabs, muted…) never turn into Tailwind utilities. */
+@layer theme, legacy, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import './garden-cards.css' layer(legacy);
+@import './base.css' layer(legacy);
+@import './screens.css' layer(legacy);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+@source '../components/ui';
+@source '../screens/Walk.tsx';
+@source '../screens/walk';
+
+/* shadcn/ui tokens, mapped onto the garden theme. */
+@theme inline {
+  --font-sans: var(--font);
+  --font-display: var(--font-display);
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-card: var(--card);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--accent-ink);
+  --color-secondary: var(--fill);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--fill);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--accent-soft);
+  --color-accent-foreground: var(--accent);
+  --color-destructive: var(--danger);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--accent);
+  --color-glass: var(--glass);
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: var(--radius-control);
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+}

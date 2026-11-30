@@ -1,9 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink, Outlet, useLocation, useSearchParams } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useGarden, useGardenStore } from '../store/useGarden'
 import { SaveStatusPill } from './SaveStatus'
 import { SproutMark } from './SignIn'
-import { BedList } from './BedList'
 
 export const OFFLINE_BANNER = "Can't reach the garden server — showing the saved files"
 
@@ -37,7 +36,6 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
   const status = useGarden(s => s.status)
   const online = useGarden(s => s.online)
   const location = useLocation()
-  const [params] = useSearchParams()
   const title = SCREENS.find(s => s.to === location.pathname)?.name ?? 'Garden'
 
   useEffect(() => {
@@ -81,7 +79,6 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
             </NavLink>
           ))}
         </nav>
-        <BedList month={params.get('month')} />
       </aside>
       <div className="main">
         <header className="topbar">
