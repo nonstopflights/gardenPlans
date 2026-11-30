@@ -3,7 +3,7 @@ import type { Plant } from '../data/types'
 import { validatePlants } from '../data/validate'
 import { useGarden, useGardenStore } from '../store/useGarden'
 import { useCanEdit } from '../shell/Shell'
-import { plantLabel } from './plan/Inspector'
+import { plantLabel } from './plan/plantLabel'
 import { ConfirmDelete, PlantEditor } from './plants/PlantEditor'
 import { slugId } from './plants/plantId'
 

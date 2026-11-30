@@ -110,4 +110,8 @@ export interface StaticData {
   seeds: Seed[]
   /** Empty when the manifest predates contract 1.4.0. */
   trays: Tray[]
+  /** sun_needs.json: hours a crop family wants. Empty when the manifest has none. */
+  sunNeeds: Record<string, { min: number; max?: number }>
+  /** cropshade.json: month → shaded bed → casting bed → hours lost. Empty when the manifest has none. */
+  cropShade: Record<string, Record<string, Record<string, number>>>
 }

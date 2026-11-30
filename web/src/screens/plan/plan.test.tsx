@@ -47,15 +47,15 @@ describe('Plan and sun', () => {
     expect(screen.getByRole('button', { name: 'July' }).getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('selects bed and month from a heat-grid cell', async () => {
+  it('shows every bed as an equal tile and focuses one on tap', async () => {
     const user = userEvent.setup()
     show('/?bed=A4&month=6')
-    const grid = screen.getByRole('region', { name: 'Sun by month' })
-    expect(within(grid).getAllByRole('row')).toHaveLength(14) // header + 13 beds
-    await user.click(within(grid).getByRole('button', { name: 'Bed B3, July, 8.9 hours' }))
-    expect(whereNow()).toBe('/?bed=B3&month=7')
-    const inspector = screen.getByRole('region', { name: 'Inspector' })
-    expect(within(inspector).getByRole('heading', { name: 'Bed B3' })).toBeTruthy()
+    const tiles = screen.getByRole('region', { name: 'Beds' })
+    expect(within(tiles).getAllByRole('button')).toHaveLength(13)
+    expect(within(tiles).getByRole('button', { name: /^Bed R,/ }).className).toContain('round')
+    await user.click(within(tiles).getByRole('button', { name: /^Bed B3,/ }))
+    expect(whereNow()).toBe('/?bed=B3&month=6')
+    expect(screen.getByRole('heading', { name: 'Bed B3 in June' })).toBeTruthy()
   })
 
   it('selects a bed from the map', async () => {
@@ -65,18 +65,42 @@ describe('Plan and sun', () => {
     await waitFor(() => expect(whereNow()).toBe('/?month=6&bed=A6'))
   })
 
-  it('inspects a bed: hours, bars, time-of-day bins, crop and plants', () => {
+  it('shows what is planned in the bed and whether it gets its sun', () => {
     show('/?bed=A2&month=6')
-    const inspector = screen.getByRole('region', { name: 'Inspector' })
-    expect(within(inspector).getByText('8.7 h')).toBeTruthy()
-    expect(within(inspector).getByText('Tomato Cherokee Purple')).toBeTruthy()
-    expect(within(inspector).queryByText('Lettuce Mesclun')).toBeNull() // spring
-    expect(within(inspector).getByText('Tomatoes: Cherokee Purple, Costoluto Genovese, Buratino')).toBeTruthy()
-    const bars = within(inspector).getByRole('list', { name: 'Hours by month' })
-    expect(within(bars).getAllByRole('listitem')).toHaveLength(8)
-    const bins = within(inspector).getByRole('table', { name: 'Sun by time of day' })
-    const labels = within(bins).getAllByRole('rowheader').map(c => c.textContent)
-    expect(labels).toEqual(['Before 10', '10–12', '12–2', '2–4', 'After 4'])
+    const planned = screen.getByRole('region', { name: 'Planned' })
+    expect(within(planned).getByText(/Cherokee Purple/)).toBeTruthy()
+    expect(within(planned).queryByText(/Mesclun/)).toBeNull() // spring
+  })
+
+  it('ranks seeds to sow for the bed and month', () => {
+    show('/?bed=A4&month=5')
+    const picks = screen.getByRole('region', { name: 'Best picks' })
+    expect(within(picks).getByRole('heading', { name: 'Best to sow or set out in May' })).toBeTruthy()
+    expect(within(picks).queryAllByRole('listitem').length).toBeLessThanOrEqual(3)
+  })
+
+  it('splits the day into five time-of-day bins', () => {
+    show('/?bed=A2&month=6')
+    const bins = screen.getByRole('region', { name: 'Sun by time of day' })
+    expect(within(bins).getAllByRole('listitem').map(li => li.firstChild?.textContent)).toEqual([
+      'Before 10',
+      '10 to 12',
+      '12 to 2',
+      '2 to 4',
+      'After 4',
+    ])
+  })
+
+  it('opens the bed planner with crops placed by height', async () => {
+    const user = userEvent.setup()
+    show('/?bed=A2&month=6')
+    await user.click(screen.getByRole('tab', { name: 'Bed planner' }))
+    expect(whereNow()).toBe('/?bed=A2&month=6&view=planner')
+    const layout = screen.getByRole('region', { name: 'Bed layout' })
+    const tall = within(layout).getByRole('group', { name: 'North edge · tall' })
+    expect(within(tall).getByText(/Cherokee Purple/)).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Bed B3' }))
+    expect(whereNow()).toBe('/?bed=B3&month=6&view=planner')
   })
 
   it('links to the season editor for the bed and season', () => {

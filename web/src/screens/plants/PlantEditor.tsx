@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { SEASONS, type Height, type Plant, type Season } from '../../data/types'
-import { plantLabel } from '../plan/Inspector'
+import { plantLabel } from '../plan/plantLabel'
 
 const HEIGHTS: Height[] = ['tall', 'medium', 'short']
 
