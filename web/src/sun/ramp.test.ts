@@ -18,3 +18,14 @@ describe('ramp', () => {
     expect(ramp(10).ink).toBe('#1C1C1E')
   })
 })
+
+describe('sunScale', () => {
+  it('blends between the amber stops and turns the ink white at 9.4 h', async () => {
+    const { sunScale } = await import('./ramp')
+    expect(sunScale(0).fill).toBe('rgb(244, 244, 245)')
+    expect(sunScale(8.5).fill).toBe('rgb(245, 158, 11)')
+    expect(sunScale(12).fill).toBe('rgb(194, 65, 12)')
+    expect(sunScale(9.3).ink).toBe('#1C1C1E')
+    expect(sunScale(9.4).ink).toBe('#FFFFFF')
+  })
+})

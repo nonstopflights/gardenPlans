@@ -10,6 +10,7 @@ import { BedTiles } from './plan/BedTiles'
 import { Filmstrip } from './plan/Filmstrip'
 import { FocusCards } from './plan/FocusCards'
 import { makeFocus } from './plan/focus'
+import { MonthScrubber } from './plan/MonthScrubber'
 import { defaultMonth, monthName, parseMonth } from './plan/month'
 import { useGround } from './plan/useGround'
 
@@ -21,13 +22,15 @@ const LIGHTS: { id: Light; label: string }[] = [
 
 const parseLight = (s: string | null): Light => (s === 'clear' || s === 'weather' ? s : 'hours')
 
-type View = 'sun' | 'planner'
+type View = 'months' | 'map' | 'planner'
 const VIEWS: { id: View; label: string }[] = [
-  { id: 'sun', label: 'Sun by bed' },
+  { id: 'months', label: 'Month by month' },
+  { id: 'map', label: 'Sun map' },
   { id: 'planner', label: 'Bed planner' },
 ]
+const parseView = (s: string | null): View => (s === 'map' || s === 'planner' ? s : 'months')
 
-/** Plan and sun, the home screen. URL state: ?bed=A4&month=7&light=clear&view=planner. */
+/** Plan and sun, the home screen. URL state: ?bed=A4&month=7&light=clear&view=map|planner (month by month when absent). */
 export function PlanSun() {
   const data = useGarden(s => s.static)
   const planting = useGarden(s => s.planting)
@@ -47,16 +50,18 @@ export function PlanSun() {
   const focus = useMemo(() => (data ? makeFocus(data, planting, seeds) : null), [data, planting, seeds])
 
   if (!data || !focus) return <p className="muted">Loading the garden…</p>
-  const bedId = data.beds.some(b => b.id === params.get('bed')) ? params.get('bed')! : data.beds[0].id
-  const view: View = params.get('view') === 'planner' ? 'planner' : 'sun'
+  const chosen = data.beds.some(b => b.id === params.get('bed')) ? params.get('bed')! : null
+  const bedId = chosen ?? data.beds[0].id
+  const view = parseView(params.get('view'))
 
-  function go(patch: { bed?: string; month?: number; light?: Light; view?: View }) {
+  function go(patch: { bed?: string | null; month?: number; light?: Light; view?: View }) {
     const next = new URLSearchParams(params)
-    if (patch.bed !== undefined) next.set('bed', patch.bed)
+    if (patch.bed === null) next.delete('bed')
+    else if (patch.bed !== undefined) next.set('bed', patch.bed)
     if (patch.month !== undefined) next.set('month', String(patch.month))
     if (patch.light === 'hours') next.delete('light')
     else if (patch.light !== undefined) next.set('light', patch.light)
-    if (patch.view === 'sun') next.delete('view')
+    if (patch.view === 'months') next.delete('view')
     else if (patch.view !== undefined) next.set('view', patch.view)
     setParams(next, { replace: patch.month !== undefined && patch.bed === undefined && patch.view === undefined })
   }
@@ -76,6 +81,50 @@ export function PlanSun() {
           : `Daily light through ${weatherWhen}, in mol/m², from recorded sunshine and cloud (Open-Meteo).`
   const unit = light === 'hours' ? 'Hours of direct sun a day' : 'Daily light, mol/m² a day'
 
+  const tabs = (
+    <div className="segmented focus-tabs" role="tablist" aria-label="Sun pages">
+      {VIEWS.map(v => (
+        <button
+          key={v.id}
+          type="button"
+          role="tab"
+          aria-selected={v.id === view}
+          aria-pressed={v.id === view}
+          onClick={() => go({ view: v.id })}
+        >
+          {v.label}
+        </button>
+      ))}
+    </div>
+  )
+
+  if (view === 'months')
+    return (
+      <div className="plan-focus">
+        <div className="focus-head">
+          <div>
+            <p className="muted small">Plan › Sun</p>
+            <h2 className="focus-title">How the light moves, month by month</h2>
+            <p className="muted small">
+              Direct sun per bed, hours a day. Step through the season or press play (← → work too). Tap a bed for what
+              to plant there.
+            </p>
+          </div>
+          {tabs}
+        </div>
+        <MonthScrubber
+          data={data}
+          planting={planting}
+          seeds={seeds}
+          focus={focus}
+          month={month}
+          bed={chosen}
+          onMonth={m => go({ month: m })}
+          onBed={b => go({ bed: b })}
+        />
+      </div>
+    )
+
   return (
     <div className="plan-focus">
       <div className="focus-head">
@@ -85,20 +134,7 @@ export function PlanSun() {
             Bed {bedId} in {monthName(month)}
           </h2>
         </div>
-        <div className="segmented focus-tabs" role="tablist" aria-label="Sun pages">
-          {VIEWS.map(v => (
-            <button
-              key={v.id}
-              type="button"
-              role="tab"
-              aria-selected={v.id === view}
-              aria-pressed={v.id === view}
-              onClick={() => go({ view: v.id })}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
+        {tabs}
       </div>
 
       <Filmstrip focus={focus} bed={bedId} month={month} onMonth={m => go({ month: m })} />
