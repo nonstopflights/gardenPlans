@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan › Sun concepts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --background: #ffffff; --foreground: #09090b;
+  --card: #ffffff; --muted: #f4f4f5; --muted-foreground: #71717a;
+  --border: #e4e4e7; --ring: #a1a1aa; --primary: #18181b; --primary-foreground: #fafafa;
+  --accent: #f4f4f5; --overlay: rgba(9,9,11,.45);
+  --ok: #15803d; --ok-bg: #dcfce7; --warn: #b45309; --warn-bg: #fef3c7; --bad: #b91c1c; --bad-bg: #fee2e2;
+  --gain: #d97706; --loss: #2563eb;
+  --radius: 10px;
+  --s0: #f4f4f5; --s1: #fef3c7; --s2: #fcd34d; --s3: #f59e0b; --s4: #c2410c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #09090b; --foreground: #fafafa; --card: #0c0c0e; --muted: #18181b; --muted-foreground: #a1a1aa;
+    --border: #27272a; --ring: #52525b; --primary: #fafafa; --primary-foreground: #18181b; --accent: #27272a; --overlay: rgba(0,0,0,.6);
+    --ok: #4ade80; --ok-bg: #052e16; --warn: #fbbf24; --warn-bg: #2a1a03; --bad: #f87171; --bad-bg: #2b0a0a;
+    --gain: #fbbf24; --loss: #60a5fa;
+    --s0: #18181b; --s1: #3f2a06; --s2: #92400e; --s3: #d97706; --s4: #fcd34d;
+  }
+}
+:root[data-theme="dark"] {
+  --background: #09090b; --foreground: #fafafa; --card: #0c0c0e; --muted: #18181b; --muted-foreground: #a1a1aa;
+  --border: #27272a; --ring: #52525b; --primary: #fafafa; --primary-foreground: #18181b; --accent: #27272a; --overlay: rgba(0,0,0,.6);
+  --ok: #4ade80; --ok-bg: #052e16; --warn: #fbbf24; --warn-bg: #2a1a03; --bad: #f87171; --bad-bg: #2b0a0a;
+  --gain: #fbbf24; --loss: #60a5fa;
+  --s0: #18181b; --s1: #3f2a06; --s2: #92400e; --s3: #d97706; --s4: #fcd34d;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--background); color: var(--foreground); font: 14px/1.45 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
+.crumb { color: var(--muted-foreground); font-size: 13px; }
+.crumb b { color: var(--foreground); font-weight: 500; }
+h1 { font-size: 24px; font-weight: 600; letter-spacing: -.02em; margin: 4px 0 4px; }
+.sub { color: var(--muted-foreground); margin: 0 0 20px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.between { justify-content: space-between; }
+.grow { flex: 1 1 auto; }
+
+/* shadcn-ish primitives */
+.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.card-h { padding: 16px 18px 0; }
+.card-t { font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
+.card-d { color: var(--muted-foreground); font-size: 13px; }
+.card-c { padding: 16px 18px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); cursor: pointer; font-weight: 500; font-size: 13px; }
+.btn:hover { background: var(--accent); }
+.btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.btn.icon { width: 34px; padding: 0; justify-content: center; }
+.btn:focus-visible, .seg button:focus-visible, .bed:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.tabs { display: inline-flex; background: var(--muted); padding: 3px; border-radius: 9px; gap: 2px; flex-wrap: wrap; }
+.tabs button { border: 0; background: transparent; padding: 6px 12px; border-radius: 7px; cursor: pointer; font-weight: 500; font-size: 13px; color: var(--muted-foreground); }
+.tabs button[aria-selected="true"] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-right: 1px solid var(--border); background: var(--card); padding: 0 12px; height: 34px; cursor: pointer; font-size: 13px; font-weight: 500; min-width: 46px; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }
+.badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 500; border: 1px solid var(--border); white-space: nowrap; }
+.badge.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.badge.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.badge.bad { background: var(--bad-bg); color: var(--bad); border-color: transparent; }
+.badge.muted { background: var(--muted); color: var(--muted-foreground); border-color: transparent; }
+.delta { font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 600; }
+.delta.up { color: var(--gain); } .delta.down { color: var(--loss); } .delta.flat { color: var(--muted-foreground); }
+.num { font-variant-numeric: tabular-nums; }
+.kbd { font-size: 11px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: var(--muted-foreground); }
+.sep { height: 1px; background: var(--border); margin: 14px 0; }
+.muted { color: var(--muted-foreground); }
+.small { font-size: 12px; }
+.legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted-foreground); }
+.legend .ramp { width: 140px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--s0), var(--s1), var(--s2), var(--s3), var(--s4)); border: 1px solid var(--border); }
+
+/* concept switcher */
+.concept-bar { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.concept-note { font-size: 13px; color: var(--muted-foreground); margin: 0 0 16px; max-width: 760px; }
+
+/* map */
+svg.map { width: 100%; height: auto; display: block; }
+.bed { cursor: pointer; }
+.bed rect, .bed circle { transition: fill .45s ease, stroke .2s; stroke: var(--border); stroke-width: 1; }
+.bed:hover rect, .bed:hover circle, .bed.hi rect, .bed.hi circle { stroke: var(--foreground); stroke-width: 2; }
+.bed.dim { opacity: .35; }
+.bed text { pointer-events: none; font-family: Inter, sans-serif; }
+
+/* design A */
+.a-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+.a-month { font-size: 30px; font-weight: 600; letter-spacing: -.02em; }
+.scrub { position: relative; margin-top: 6px; }
+.scrub input { width: 100%; accent-color: var(--primary); }
+.scrub-ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted-foreground); padding: 0 2px; }
+.stat { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.stat:last-child { border-bottom: 0; }
+.stat .v { font-weight: 600; font-variant-numeric: tabular-nums; }
+.movers li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed var(--border); }
+.movers { list-style: none; padding: 0; margin: 0; }
+
+/* design B */
+table.grid { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.grid th { font-size: 12px; font-weight: 500; color: var(--muted-foreground); text-align: center; padding: 8px 4px; cursor: pointer; border-bottom: 1px solid var(--border); }
+.grid th:first-child { text-align: left; padding-left: 12px; cursor: default; }
+.grid th.sel { color: var(--foreground); }
+.grid th.sel span { border-bottom: 2px solid var(--foreground); }
+.grid td { padding: 3px; text-align: center; border-bottom: 1px solid var(--border); }
+.grid td.bedname { text-align: left; padding-left: 12px; font-weight: 600; width: 64px; }
+.grid td .cell { border-radius: 6px; height: 34px; display: flex; align-items: center; justify-content: center; font-weight: 500; font-size: 13px; transition: background .35s; }
+.grid td.selcol .cell { box-shadow: inset 0 0 0 2px var(--foreground); }
+.grid tr.bedrow { cursor: pointer; }
+.grid tr.bedrow:hover td.bedname { text-decoration: underline; }
+.grid tr.open td { border-bottom: 0; }
+.grid td.trend { width: 110px; }
+.grid tr.detail td { padding: 0 0 12px; text-align: left; }
+.inline-detail { margin: 4px 8px 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); padding: 16px; }
+.b-top { display: grid; grid-template-columns: 360px minmax(0,1fr); gap: 16px; margin-bottom: 16px; }
+
+/* design C */
+.multiples { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+.mini { padding: 10px 10px 6px; }
+.mini .h { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
+.mini .h b { font-weight: 600; }
+.chart-wrap { position: relative; }
+.chart line.grid { stroke: var(--border); }
+.chart path.ln { fill: none; stroke: var(--ring); stroke-width: 1.5; opacity: .5; transition: opacity .2s, stroke-width .2s; }
+.chart path.ln.hi { stroke: var(--gain); stroke-width: 3; opacity: 1; }
+.chart path.ln.lo { opacity: .15; }
+.chart text { fill: var(--muted-foreground); font-size: 11px; font-family: Inter, sans-serif; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--border); background: var(--card); border-radius: 999px; padding: 2px 10px; font-size: 12px; cursor: pointer; font-weight: 500; }
+.chip:hover, .chip.hi { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+
+/* overlay: sheet + dialog */
+.overlay { position: fixed; inset: 0; background: var(--overlay); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 40; }
+.overlay.open { opacity: 1; pointer-events: auto; }
+.sheet { position: fixed; top: 0; right: 0; height: 100%; width: min(520px, 100%); background: var(--background); border-left: 1px solid var(--border); transform: translateX(100%); transition: transform .25s ease; z-index: 50; overflow-y: auto; padding: 22px; }
+.sheet.open { transform: none; }
+.dialog { position: fixed; left: 50%; top: 50%; width: min(760px, calc(100% - 32px)); max-height: calc(100% - 48px); overflow-y: auto; background: var(--background); border: 1px solid var(--border); border-radius: 12px; transform: translate(-50%, -48%) scale(.98); opacity: 0; pointer-events: none; transition: all .2s; z-index: 50; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.dialog.open { opacity: 1; transform: translate(-50%, -50%); pointer-events: auto; }
+.close { position: absolute; top: 14px; right: 14px; }
+
+/* detail parts */
+.d-title { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+.strip { display: grid; grid-template-columns: repeat(8, minmax(0,1fr)); gap: 4px; }
+.strip .m { text-align: center; }
+.strip .sw { height: 38px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
+.strip .lbl { font-size: 11px; color: var(--muted-foreground); margin-top: 3px; }
+.strip .dl { font-size: 11px; margin-top: 1px; }
+.tod { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; align-items: end; height: 54px; }
+.tod div { background: var(--s3); border-radius: 4px 4px 0 0; }
+.tod-l { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; font-size: 11px; color: var(--muted-foreground); text-align: center; margin-top: 4px; }
+.planned { display: grid; grid-template-columns: 70px 1fr; gap: 6px 10px; font-size: 13px; }
+.planned dt { color: var(--muted-foreground); }
+.planned dd { margin: 0; }
+.cal { list-style: none; margin: 0; padding: 0; }
+.cal > li { display: grid; grid-template-columns: 64px minmax(0,1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.cal .mh { font-weight: 600; }
+.cal .mh small { display: block; font-weight: 400; color: var(--muted-foreground); font-size: 12px; }
+.cal .items { display: flex; flex-direction: column; gap: 6px; }
+.sug { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+.sug .n { font-weight: 500; }
+.sug .m2 { font-size: 12px; color: var(--muted-foreground); }
+.empty { font-size: 13px; color: var(--muted-foreground); padding: 4px 0; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.switch { width: 32px; height: 18px; border-radius: 999px; background: var(--border); position: relative; transition: background .2s; flex: none; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--background); transition: left .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.toggle[aria-checked="true"] .switch { background: var(--primary); }
+.toggle[aria-checked="true"] .switch::after { left: 16px; }
+
+@media (max-width: 900px) {
+  .a-grid, .b-top { grid-template-columns: 1fr; }
+  .multiples { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .grid td.trend, .grid th.trend { display: none; }
+}
+@media (max-width: 560px) {
+  .seg button { min-width: 0; padding: 0 7px; }
+  .grid td .cell { font-size: 11px; height: 30px; }
+  .cal > li { grid-template-columns: 1fr; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb">Garden › Plan › <b>Sun</b></div>
+  <div class="concept-bar">
+    <div>
+      <h1>Sun through the season</h1>
+      <p class="sub" style="margin:0">13 beds · Willow Street, PA · direct sun, hours a day · last frost Apr 28, first frost Oct 11</p>
+    </div>
+    <div class="tabs" role="tablist" id="concepts">
+      <button role="tab" data-c="a" aria-selected="true">A · Month scrubber</button>
+      <button role="tab" data-c="b" aria-selected="false">B · Bed × month grid</button>
+      <button role="tab" data-c="c" aria-selected="false">C · Small multiples</button>
+    </div>
+  </div>
+  <p class="concept-note" id="note"></p>
+  <main id="view"></main>
+</div>
+
+<div class="overlay" id="overlay"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Bed detail"></aside>
+<div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-label="Bed detail"></div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const MONTHS = DATA.site.months; // 3..10
+const MN = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MFULL = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
+const BIN_NAMES = ['Before 10','10 to 12','12 to 2','2 to 4','After 4'];
+const BEDS = DATA.beds;
+const H = (bed, m) => DATA.monthly[bed][MONTHS.indexOf(m)];
+const avgOf = m => BEDS.reduce((s, b) => s + H(b.id, m), 0) / BEDS.length;
+const f1 = x => (Math.round(x * 10) / 10).toFixed(1);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- color ---------- */
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function hex(h) { h = h.replace('#',''); return [0,2,4].map(i => parseInt(h.slice(i,i+2),16)); }
+function mix(a, b, t) { return a.map((v,i) => Math.round(v + (b[i]-v)*t)); }
+let STOPS;
+function readStops() { STOPS = ['--s0','--s1','--s2','--s3','--s4'].map(v => hex(cssVar(v))); }
+function sunColor(h) {
+  const pos = [0, 3, 6, 8.5, 10.5];
+  const x = Math.max(0, Math.min(10.5, h));
+  for (let i = 0; i < pos.length - 1; i++) if (x <= pos[i+1]) {
+    const c = mix(STOPS[i], STOPS[i+1], (x - pos[i]) / (pos[i+1] - pos[i]));
+    return `rgb(${c.join(',')})`;
+  }
+  return `rgb(${STOPS[4].join(',')})`;
+}
+function inkFor(h) {
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
+  if (dark) return h > 7.5 ? '#18181b' : '#fafafa';
+  return h > 9 ? '#fff7ed' : '#18181b';
+}
+function deltaHTML(d, unit = 'h') {
+  if (Math.abs(d) < 0.05) return `<span class="delta flat">±0 ${unit}</span>`;
+  return `<span class="delta ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲ +' : '▼ −'}${f1(Math.abs(d))} ${unit}</span>`;
+}
+
+/* ---------- suggestions (simplified port of src/sun/suggest.ts) ---------- */
+const MID = {3:74,4:105,5:135,6:166,7:196,8:227,9:258,10:288};
+const DEFAULT_DAYS = {tomato:75, pepper:75, bean:60, brassica:55, lettuce:45, greens:40};
+const STARTS = {tomato:[5,6], pepper:[5,6], bean:[5,6,7], brassica:[3,4,8], lettuce:[3,4,8,9], greens:[3,4,8,9]};
+const WARM = new Set(['tomato','pepper','bean']);
+const needOf = fam => DATA.needs[fam] || (fam === 'greens' ? DATA.needs.lettuce : null);
+const needText = n => n.max === undefined ? `${n.min}+ h` : `${n.min}–${n.max} h`;
+function dateOf(doy) { const d = new Date(2026, 0, 1); d.setDate(doy); return d; }
+
+function suggestFor(bedId) {
+  const out = [];
+  for (const s of DATA.seeds) {
+    const need = needOf(s.family);
+    if (!need || !STARTS[s.family]) continue;
+    const days = s.days || DEFAULT_DAYS[s.family];
+    const best = {};
+    for (const m of STARTS[s.family]) {
+      const readyDoy = MID[m] + days;
+      if (readyDoy > 320) continue;
+      const ready = dateOf(readyDoy);
+      const until = Math.min(10, ready.getMonth() + 1);
+      const span = MONTHS.filter(x => x >= m && x <= until);
+      const avg = span.reduce((a, x) => a + H(bedId, x), 0) / span.length;
+      const low = Math.min(...span.map(x => H(bedId, x)));
+      let kind, by;
+      if (avg < need.min) { kind = 'short'; by = need.min - avg; }
+      else if (need.max !== undefined && avg > need.max) { kind = 'over'; by = avg - need.max; }
+      else { kind = 'ok'; by = need.max === undefined ? avg - need.min : Math.min(avg - need.min, need.max - avg); }
+      const key = WARM.has(s.family) ? 'one' : (m <= 5 ? 'spring' : 'fall');
+      const cand = { seed: s, month: m, ready, avg, low, kind, by, need, span, verb: (s.family === 'tomato' || s.family === 'pepper') ? 'Transplant' : 'Sow' };
+      const cur = best[key];
+      const score = c => (c.kind === 'ok' ? 100 : c.kind === 'short' && c.by < .75 ? 50 : 0) + c.by;
+      if (!cur || score(cand) > score(cur)) best[key] = cand;
+    }
+    for (const c of Object.values(best)) {
+      if (c.kind === 'ok') c.tag = 'good';
+      else if (c.kind === 'short' && c.by < .75) c.tag = 'tight';
+      else continue;
+      out.push(c);
+    }
+  }
+  return out.sort((a, b) => a.month - b.month || (b.tag === 'good') - (a.tag === 'good') || b.by - a.by);
+}
+
+/* ---------- bed map ---------- */
+const PAD = .6;
+const uMin = Math.min(...BEDS.map(b => b.u - (b.L || b.d) / 2)) - PAD;
+const uMax = Math.max(...BEDS.map(b => b.u + (b.L || b.d) / 2)) + PAD;
+const vMin = Math.min(...BEDS.map(b => b.v - (b.W || b.d) / 2)) - PAD;
+const vMax = Math.max(...BEDS.map(b => b.v + (b.W || b.d) / 2)) + PAD;
+/**
+ * opts: { month, labels: 'full'|'id'|'none', compare: prevMonth|null, hi: bedId, idPrefix }
+ */
+function mapSVG(opts) {
+  const S = 60, W = (uMax - uMin) * S, Ht = (vMax - vMin) * S;
+  const parts = [`<svg class="map" viewBox="0 0 ${W.toFixed(0)} ${Ht.toFixed(0)}" role="group" aria-label="Bed map, ${MFULL[opts.month]}">`];
+  for (const b of BEDS) {
+    const h = H(b.id, opts.month);
+    const x = (b.u - uMin) * S, y = (vMax - b.v) * S;
+    const fill = sunColor(h), ink = inkFor(h);
+    const cls = 'bed' + (opts.hi === b.id ? ' hi' : '') + (opts.hi && opts.hi !== b.id && opts.dimOthers ? ' dim' : '');
+    parts.push(`<g class="${cls}" data-bed="${b.id}" tabindex="${opts.labels === 'none' ? -1 : 0}" role="button" aria-label="Bed ${b.id}, ${f1(h)} hours in ${MFULL[opts.month]}">`);
+    if (b.d) parts.push(`<circle cx="${x}" cy="${y}" r="${b.d / 2 * S}" fill="${fill}"/>`);
+    else parts.push(`<rect x="${x - b.L / 2 * S}" y="${y - b.W / 2 * S}" width="${b.L * S}" height="${b.W * S}" rx="6" fill="${fill}"/>`);
+    if (opts.labels === 'full') {
+      parts.push(`<text x="${x}" y="${y - 12}" text-anchor="middle" font-size="13" font-weight="600" fill="${ink}" opacity=".75">${b.id}</text>`);
+      parts.push(`<text x="${x}" y="${y + 9}" text-anchor="middle" font-size="20" font-weight="700" fill="${ink}">${f1(h)}<tspan font-size="12" font-weight="500"> h</tspan></text>`);
+      if (opts.compare) {
+        const d = h - H(b.id, opts.compare);
+        const arrow = Math.abs(d) < .05 ? '±0' : (d > 0 ? '▲ +' : '▼ −') + f1(Math.abs(d));
+        parts.push(`<text x="${x}" y="${y + 27}" text-anchor="middle" font-size="11.5" font-weight="600" fill="${ink}" opacity=".85">${arrow}</text>`);
+      }
+    } else if (opts.labels === 'id') {
+      parts.push(`<text x="${x}" y="${y + 5}" text-anchor="middle" font-size="15" font-weight="600" fill="${ink}">${b.id}</text>`);
+    }
+    parts.push('</g>');
+  }
+  parts.push('</svg>');
+  return parts.join('');
+}
+
+/* ---------- small charts ---------- */
+function sparkline(bedId, w = 100, h = 28, mark = null) {
+  const xs = MONTHS.map((_, i) => 2 + i * (w - 4) / (MONTHS.length - 1));
+  const y = v => h - 2 - v / 10.5 * (h - 4);
+  const pts = MONTHS.map((m, i) => `${xs[i].toFixed(1)},${y(bedId ? H(bedId, m) : avgOf(m)).toFixed(1)}`).join(' ');
+  const mi = mark ? MONTHS.indexOf(mark) : -1;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>${mi >= 0 ? `<circle cx="${xs[mi]}" cy="${y(bedId ? H(bedId, mark) : avgOf(mark))}" r="3" fill="var(--gain)"/>` : ''}</svg>`;
+}
+
+/* ---------- bed detail (shared by all three concepts) ---------- */
+let haveOnly = false;
+function bedDetail(bedId, month) {
+  const plan = DATA.planting.find(p => p.id === bedId) || {};
+  const sugg = suggestFor(bedId).filter(c => !haveOnly || c.seed.have);
+  const dir = DATA.direction[bedId][String(month)];
+  const maxBin = Math.max(...dir, 0.1);
+  const bestBin = dir.indexOf(Math.max(...dir));
+  const strip = MONTHS.map((m, i) => {
+    const h = H(bedId, m);
+    const d = i ? h - H(bedId, MONTHS[i-1]) : null;
+    return `<div class="m"><div class="sw" style="background:${sunColor(h)};color:${inkFor(h)};${m === month ? 'box-shadow:inset 0 0 0 2px var(--foreground)' : ''}">${f1(h)}</div><div class="lbl">${MN[m]}</div><div class="dl">${d === null ? '<span class="delta flat">—</span>' : deltaHTML(d, '')}</div></div>`;
+  }).join('');
+  const slot = s => !s ? '—' : s.resting ? '<span class="muted">Resting</span>' : esc(s.crop);
+  const byMonth = MONTHS.map(m => {
+    const items = sugg.filter(c => c.month === m);
+    const h = H(bedId, m);
+    const body = items.length ? items.slice(0, 5).map(c => `
+      <div class="sug">
+        <div><div class="n">${c.verb} ${esc(c.seed.name)}${c.seed.variety ? ` <span class="muted" style="font-weight:400">· ${esc(c.seed.variety)}</span>` : ""}</div>
+        <div class="m2">Ready ~${MN[c.ready.getMonth()+1]} ${c.ready.getDate()} · avg ${f1(c.avg)} h over ${MN[c.span[0]]}–${MN[c.span[c.span.length-1]]} · needs ${needText(c.need)}</div></div>
+        <div class="row" style="gap:6px">${c.seed.have ? '' : '<span class="badge muted">Wish list</span>'}<span class="badge ${c.tag === 'good' ? 'ok' : 'warn'}">${c.tag === 'good' ? 'Good fit' : 'Tight'}</span></div>
+      </div>`).join('') + (items.length > 5 ? `<div class="empty">+${items.length - 5} more that fit</div>` : '')
+      : `<div class="empty">Nothing to start — ${h < 3 ? 'too little sun' : 'keep what’s growing'}.</div>`;
+    return `<li><div class="mh">${MN[m]}<small class="num">${f1(h)} h/day</small></div><div class="items">${body}</div></li>`;
+  }).join('');
+  return `
+    <div class="crumb">Bed</div>
+    <div class="row between"><div class="d-title">Bed ${bedId} <span class="muted" style="font-weight:400;font-size:14px">· ${plan.height || ''} bed</span></div></div>
+    <div class="sep"></div>
+    <div class="card-t" style="font-size:13px;margin-bottom:8px">Sun by month</div>
+    <div class="strip">${strip}</div>
+    <div class="sep"></div>
+    <div class="row between" style="align-items:start">
+      <div class="grow" style="min-width:200px">
+        <div class="card-t" style="font-size:13px;margin-bottom:8px">When the sun hits · ${MFULL[month]}</div>
+        <div class="tod">${dir.map(v => `<div style="height:${Math.max(4, v / maxBin * 100)}%" title="${f1(v)} h"></div>`).join('')}</div>
+        <div class="tod-l">${BIN_NAMES.map(n => `<span>${n}</span>`).join('')}</div>
+        <div class="small muted" style="margin-top:6px">Most sun ${BIN_NAMES[bestBin].toLowerCase()}.</div>
+      </div>
+      <dl class="planned grow" style="min-width:200px;margin:0">
+        <dt>Spring</dt><dd>${slot(plan.spring)}</dd><dt>Summer</dt><dd>${slot(plan.summer)}</dd><dt>Fall</dt><dd>${slot(plan.fall)}</dd>
+      </dl>
+    </div>
+    <div class="sep"></div>
+    <div class="row between" style="margin-bottom:4px">
+      <div><div class="card-t" style="font-size:13px">Best starts for this bed</div><div class="small muted">From your seed library, matched to this bed's light while the crop is in the ground.</div></div>
+      <button class="toggle" role="switch" aria-checked="${haveOnly}" data-have-toggle><span class="switch"></span>On the shelf only</button>
+    </div>
+    <ul class="cal">${byMonth}</ul>`;
+}
+
+/* ---------- overlay helpers ---------- */
+const overlay = document.getElementById('overlay');
+const sheet = document.getElementById('sheet');
+const dialog = document.getElementById('dialog');
+let openPanel = null, panelRender = null;
+function openOverlay(panel, render) {
+  openPanel = panel; panelRender = render;
+  render();
+  panel.classList.add('open'); overlay.classList.add('open');
+  panel.querySelector('.close')?.focus();
+}
+function closeOverlay() {
+  sheet.classList.remove('open'); dialog.classList.remove('open'); overlay.classList.remove('open');
+  openPanel = null; panelRender = null;
+}
+overlay.onclick = closeOverlay;
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-close]')) closeOverlay();
+  const t = e.target.closest('[data-have-toggle]');
+  if (t) { haveOnly = !haveOnly; if (panelRender) panelRender(); else rerender(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && openPanel) closeOverlay();
+});
+
+/* ================= Concept A: month scrubber ================= */
+const A = { month: 6, playing: null };
+function renderA(v) {
+  const m = A.month, i = MONTHS.indexOf(m), prev = i ? MONTHS[i-1] : null;
+  const avg = avgOf(m), prevAvg = prev ? avgOf(prev) : null;
+  const ranked = BEDS.map(b => ({ id: b.id, h: H(b.id, m), d: prev ? H(b.id, m) - H(b.id, prev) : 0 }));
+  const gainers = [...ranked].sort((a, b) => b.d - a.d).slice(0, 3);
+  const losers = [...ranked].sort((a, b) => a.d - b.d).slice(0, 3);
+  const meets8 = ranked.filter(r => r.h >= 8).length;
+  v.innerHTML = `
+  <div class="a-grid">
+    <section class="card">
+      <div class="card-c">
+        <div class="row between">
+          <div><div class="card-d">Showing</div><div class="a-month">${MFULL[m]}</div></div>
+          <div class="row" style="gap:8px">
+            <button class="btn icon" data-a-step="-1" aria-label="Previous month" ${i === 0 ? 'disabled' : ''}>‹</button>
+            <button class="btn ${A.playing ? '' : 'primary'}" data-a-play>${A.playing ? '❚❚ Pause' : '▶ Play season'}</button>
+            <button class="btn icon" data-a-step="1" aria-label="Next month" ${i === MONTHS.length - 1 ? 'disabled' : ''}>›</button>
+          </div>
+        </div>
+        <div class="seg" style="margin-top:14px;display:flex;width:100%" role="group" aria-label="Month">
+          ${MONTHS.map(x => `<button class="grow" aria-pressed="${x === m}" data-a-month="${x}">${MN[x]}<br><span style="font-size:10.5px;opacity:.7" class="num">${f1(avgOf(x))}</span></button>`).join('')}
+        </div>
+        <div style="margin-top:14px">${mapSVG({ month: m, labels: 'full', compare: prev })}</div>
+        <div class="row between" style="margin-top:10px">
+          <div class="legend">0 h <span class="ramp"></span> 10+ h</div>
+          <div class="small muted">▲▼ change since ${prev ? MN[prev] : '—'} · <span class="kbd">←</span> <span class="kbd">→</span> to step · click a bed</div>
+        </div>
+      </div>
+    </section>
+    <aside class="card">
+      <div class="card-h"><div class="card-t">${MFULL[m]} at a glance</div><div class="card-d">Garden average, all 13 beds</div></div>
+      <div class="card-c">
+        <div class="row between" style="align-items:end">
+          <div><div style="font-size:28px;font-weight:600" class="num">${f1(avg)} h</div>${prevAvg !== null ? deltaHTML(avg - prevAvg) + ' <span class="small muted">vs ' + MN[prev] + '</span>' : '<span class="small muted">Season start</span>'}</div>
+          <div style="color:var(--muted-foreground)">${sparkline(null, 110, 40, m)}</div>
+        </div>
+        <div class="sep"></div>
+        <div class="stat"><span class="muted">Beds with 8+ h (tomato, pepper)</span><span class="v">${meets8} / 13</span></div>
+        <div class="stat"><span class="muted">Brightest</span><span class="v">${[...ranked].sort((a,b)=>b.h-a.h)[0].id} · ${f1(Math.max(...ranked.map(r=>r.h)))} h</span></div>
+        <div class="stat"><span class="muted">Dimmest</span><span class="v">${[...ranked].sort((a,b)=>a.h-b.h)[0].id} · ${f1(Math.min(...ranked.map(r=>r.h)))} h</span></div>
+        ${prev ? `<div class="sep"></div>
+        <div class="card-t" style="font-size:13px;margin-bottom:4px">Biggest changes from ${MN[prev]}</div>
+        <ul class="movers">${[...gainers.filter(g => g.d > .05), ...losers.filter(l => l.d < -.05)].slice(0, 5).map(r => `<li><button class="chip" data-bed-open="${r.id}">${r.id}</button>${deltaHTML(r.d)}</li>`).join('') || '<li class="muted">Steady month</li>'}</ul>` : ''}
+      </div>
+    </aside>
+  </div>`;
+}
+function stepA(d) { const i = MONTHS.indexOf(A.month) + d; if (i >= 0 && i < MONTHS.length) { A.month = MONTHS[i]; rerender(); } }
+function togglePlay() {
+  if (A.playing) { clearInterval(A.playing); A.playing = null; rerender(); return; }
+  if (A.month === MONTHS[MONTHS.length-1]) A.month = MONTHS[0];
+  A.playing = setInterval(() => {
+    if (A.month === MONTHS[MONTHS.length - 1]) { clearInterval(A.playing); A.playing = null; rerender(); return; }
+    stepA(1);
+  }, 1100);
+  rerender();
+}
+
+/* ================= Concept B: bed × month grid ================= */
+const B = { month: 6, mode: 'hours', open: null };
+function renderB(v) {
+  const m = B.month;
+  const head = MONTHS.map(x => `<th class="${x === m ? 'sel' : ''}" data-b-month="${x}" scope="col"><span>${MN[x]}</span></th>`).join('');
+  const rows = BEDS.map(b => {
+    const cells = MONTHS.map((x, i) => {
+      const h = H(b.id, x);
+      if (B.mode === 'hours') return `<td class="${x === m ? 'selcol' : ''}"><div class="cell" style="background:${sunColor(h)};color:${inkFor(h)}">${f1(h)}</div></td>`;
+      if (i === 0) return `<td class="${x === m ? 'selcol' : ''}"><div class="cell" style="background:var(--muted);color:var(--muted-foreground)">—</div></td>`;
+      const d = h - H(b.id, MONTHS[i-1]);
+      const a = Math.min(1, Math.abs(d) / 4);
+      const bg = d >= 0 ? `color-mix(in srgb, var(--gain) ${Math.round(a*70)}%, var(--card))` : `color-mix(in srgb, var(--loss) ${Math.round(a*70)}%, var(--card))`;
+      return `<td class="${x === m ? 'selcol' : ''}"><div class="cell" style="background:${bg};color:${d < 0 && a > .7 ? '#fff' : 'var(--foreground)'}">${Math.abs(d) < .05 ? '0' : (d > 0 ? '+' : '−') + f1(Math.abs(d))}</div></td>`;
+    }).join('');
+    const open = B.open === b.id;
+    return `<tr class="bedrow ${open ? 'open' : ''}" data-b-bed="${b.id}" tabindex="0" aria-expanded="${open}"><td class="bedname">${open ? '▾' : '▸'} ${b.id}</td>${cells}<td class="trend" style="color:var(--muted-foreground)">${sparkline(b.id, 100, 28, m)}</td></tr>` +
+      (open ? `<tr class="detail"><td colspan="${MONTHS.length + 2}"><div class="inline-detail">${bedDetail(b.id, m)}</div></td></tr>` : '');
+  }).join('');
+  const avgRow = MONTHS.map((x, i) => `<td><div class="cell num" style="font-weight:600;background:transparent">${B.mode === 'hours' ? f1(avgOf(x)) : i ? (avgOf(x) - avgOf(MONTHS[i-1]) > 0 ? '+' : '−') + f1(Math.abs(avgOf(x) - avgOf(MONTHS[i-1]))) : '—'}</div></td>`).join('');
+  v.innerHTML = `
+  <div class="b-top">
+    <section class="card"><div class="card-h"><div class="card-t">${MFULL[m]} on the ground</div><div class="card-d">Click a month column to move this map</div></div>
+      <div class="card-c">${mapSVG({ month: m, labels: 'id', hi: B.open })}</div></section>
+    <section class="card"><div class="card-h row between"><div><div class="card-t">How to read it</div><div class="card-d">Each row is a bed, left to right through the season.</div></div></div>
+      <div class="card-c">
+        <div class="row" style="gap:10px;margin-bottom:12px">
+          <div class="tabs" role="tablist" aria-label="Cell value">
+            <button role="tab" aria-selected="${B.mode === 'hours'}" data-b-mode="hours">Hours of sun</button>
+            <button role="tab" aria-selected="${B.mode === 'change'}" data-b-mode="change">Change from last month</button>
+          </div>
+        </div>
+        ${B.mode === 'hours'
+          ? `<div class="legend">0 h <span class="ramp"></span> 10+ h</div><p class="small muted" style="margin:10px 0 0">Darker amber is more sun. Read a row to see a bed's season; read a column to compare beds in one month. Most beds peak in April, hold through July, then the B row and east end (A5, A6, B4–B6) drop hardest in September.</p>`
+          : `<div class="legend"><span class="delta down">▼ losing</span> <span style="width:120px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--loss),var(--card),var(--gain));border:1px solid var(--border)"></span> <span class="delta up">▲ gaining</span></div><p class="small muted" style="margin:10px 0 0">Each cell is the change from the month before. Big blue cells are where to watch: Sep and Oct lose 2–3.6 hours in the east beds.</p>`}
+      </div></section>
+  </div>
+  <section class="card" style="overflow-x:auto">
+    <table class="grid" aria-label="Sun hours by bed and month">
+      <thead><tr><th scope="col">Bed</th>${head}<th class="trend" scope="col">Trend</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td class="bedname muted" style="font-weight:500">Avg</td>${avgRow}<td></td></tr></tfoot>
+    </table>
+  </section>`;
+}
+
+/* ================= Concept C: small multiples ================= */
+const C = { hi: null };
+function renderC(v) {
+  const minis = MONTHS.map((m, i) => {
+    const a = avgOf(m), d = i ? a - avgOf(MONTHS[i-1]) : null;
+    return `<div class="card mini"><div class="h"><b>${MN[m]}</b><span class="num small">${f1(a)} h ${d === null ? '' : deltaHTML(d, '')}</span></div>${mapSVG({ month: m, labels: 'none', hi: C.hi, dimOthers: true })}${C.hi ? `<div class="small num" style="text-align:right;font-weight:600">${C.hi}: ${f1(H(C.hi, m))} h</div>` : '<div class="small">&nbsp;</div>'}</div>`;
+  }).join('');
+  // line chart
+  const W = 760, Ht = 260, L = 34, R = 12, T = 10, Bm = 26;
+  const x = i => L + i * (W - L - R) / (MONTHS.length - 1);
+  const y = h => T + (1 - h / 10.5) * (Ht - T - Bm);
+  const grid = [0, 2, 4, 6, 8, 10].map(g => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(g)}" y2="${y(g)}"/><text x="${L - 8}" y="${y(g) + 4}" text-anchor="end">${g}</text>`).join('');
+  const xl = MONTHS.map((m, i) => `<text x="${x(i)}" y="${Ht - 6}" text-anchor="middle">${MN[m]}</text>`).join('');
+  const band = `<rect x="${L}" y="${y(10.5)}" width="${W - L - R}" height="${y(8) - y(10.5)}" fill="var(--gain)" opacity=".08"/><text x="${W - R - 4}" y="${y(8) - 5}" text-anchor="end">8 h · tomatoes & peppers</text>`;
+  const lines = BEDS.map(b => `<path class="ln ${C.hi === b.id ? 'hi' : C.hi ? 'lo' : ''}" data-bed="${b.id}" d="${MONTHS.map((m, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(H(b.id, m)).toFixed(1)).join('')}"/>`).join('');
+  const hiDots = C.hi ? MONTHS.map((m, i) => `<circle cx="${x(i)}" cy="${y(H(C.hi, m))}" r="3.5" fill="var(--gain)"/>`).join('') : '';
+  v.innerHTML = `
+  <section class="card" style="margin-bottom:16px">
+    <div class="card-h row between"><div><div class="card-t">Every month side by side</div><div class="card-d">Hover a bed to follow it through the season · click to plan it</div></div><div class="legend">0 h <span class="ramp"></span> 10+ h</div></div>
+    <div class="card-c"><div class="multiples">${minis}</div></div>
+  </section>
+  <section class="card">
+    <div class="card-h"><div class="card-t">Bed curves</div><div class="card-d">Hours of direct sun a day, March to October</div></div>
+    <div class="card-c">
+      <div class="chips" style="margin-bottom:10px">${BEDS.map(b => `<button class="chip ${C.hi === b.id ? 'hi' : ''}" data-c-chip="${b.id}">${b.id}</button>`).join('')}</div>
+      <svg class="chart" viewBox="0 0 ${W} ${Ht}" style="width:100%;height:auto" role="img" aria-label="Line chart of sun hours by bed">${band}${grid}${xl}${lines}${hiDots}</svg>
+    </div>
+  </section>`;
+}
+
+/* ================= wiring ================= */
+const NOTES = {
+  a: 'Concept A — one month at a time, big and clear. Scrub or press Play to watch the season roll; each bed shows its hours and the ▲▼ change from last month. Click a bed for a side sheet with its light and a month-by-month list of what to start.',
+  b: 'Concept B — the whole season in one table. Rows are beds, columns are months, so the month-to-month change reads straight across. Flip to “Change” to see only the jumps. Click a row to expand its planting calendar inline.',
+  c: 'Concept C — eight little maps, one per month, plus a curve per bed. Hover any bed to follow it across every month at once. Click a bed for a centered dialog with its calendar.',
+};
+let concept = 'a';
+const view = document.getElementById('view');
+function rerender() {
+  readStops();
+  document.querySelectorAll('#concepts button').forEach(b => b.setAttribute('aria-selected', b.dataset.c === concept));
+  document.getElementById('note').textContent = NOTES[concept];
+  ({ a: renderA, b: renderB, c: renderC })[concept](view);
+}
+function openBed(id) {
+  if (concept === 'a') openOverlay(sheet, () => { sheet.innerHTML = `<button class="btn icon close" data-close aria-label="Close">✕</button>` + bedDetail(id, A.month); });
+  else if (concept === 'c') openOverlay(dialog, () => { dialog.innerHTML = `<button class="btn icon close" data-close aria-label="Close">✕</button>` + bedDetail(id, 6); });
+  else { B.open = B.open === id ? null : id; rerender(); }
+}
+document.getElementById('concepts').addEventListener('click', e => {
+  const b = e.target.closest('button[data-c]'); if (!b) return;
+  concept = b.dataset.c; if (A.playing) { clearInterval(A.playing); A.playing = null; } rerender();
+});
+view.addEventListener('click', e => {
+  const t = e.target;
+  const mBtn = t.closest('[data-a-month]'); if (mBtn) { A.month = +mBtn.dataset.aMonth; return rerender(); }
+  const step = t.closest('[data-a-step]'); if (step) return stepA(+step.dataset.aStep);
+  if (t.closest('[data-a-play]')) return togglePlay();
+  const bm = t.closest('[data-b-month]'); if (bm) { B.month = +bm.dataset.bMonth; return rerender(); }
+  const mode = t.closest('[data-b-mode]'); if (mode) { B.mode = mode.dataset.bMode; return rerender(); }
+  const chip = t.closest('[data-c-chip]'); if (chip) return openBed(chip.dataset.cChip);
+  const bo = t.closest('[data-bed-open]'); if (bo) return openBed(bo.dataset.bedOpen);
+  if (t.closest('.inline-detail')) return;
+  const row = t.closest('[data-b-bed]'); if (row) return openBed(row.dataset.bBed);
+  const bed = t.closest('.bed'); if (bed) return openBed(bed.dataset.bed);
+});
+view.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.bed, [data-b-bed]')) { e.preventDefault(); openBed(e.target.dataset.bed || e.target.dataset.bBed); }
+});
+document.addEventListener('keydown', e => {
+  if (openPanel || concept !== 'a') return;
+  if (e.key === 'ArrowRight') stepA(1);
+  if (e.key === 'ArrowLeft') stepA(-1);
+});
+let hoverT;
+view.addEventListener('mouseover', e => {
+  if (concept !== 'c') return;
+  const g = e.target.closest('.bed, .ln, [data-c-chip]');
+  const id = g ? (g.dataset.bed || g.dataset.cChip) : null;
+  if (id && id !== C.hi) { clearTimeout(hoverT); C.hi = id; rerender(); }
+});
+view.addEventListener('mouseleave', () => { if (concept === 'c' && C.hi) { hoverT = setTimeout(() => { C.hi = null; rerender(); }, 120); } });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', rerender);
+rerender();
+</script>
+</body>
+</html>
