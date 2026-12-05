@@ -52,6 +52,34 @@ describe('Trays', () => {
     expect(screen.getAllByRole('gridcell')).toHaveLength(72)
   })
 
+  it('offers one way to add a tray when there are none', async () => {
+    await show([])
+    expect(screen.queryByRole('button', { name: 'New tray' })).toBeNull()
+  })
+
+  it('turns the tray a quarter on a phone and keeps cell names', async () => {
+    const mm = vi.fn((q: string) => ({ matches: q.includes('max-width'), addEventListener() {}, removeEventListener() {} }))
+    vi.stubGlobal('matchMedia', mm)
+    try {
+      await show()
+      const rows = screen.getAllByRole('row')
+      expect(rows).toHaveLength(3)
+      expect(within(rows[0]!).getAllByRole('gridcell').map(c => c.dataset.cell)).toEqual(['0', '3'])
+      expect(cell(3).getAttribute('aria-label')).toBe('Row 2, cell 1: empty')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('drops a stroke the browser cancels', async () => {
+    const { store, edit, user } = await show()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Seed' }), 'tomato-mushroom-basket')
+    fireEvent.pointerDown(cell(3))
+    fireEvent.pointerCancel(cell(3))
+    expect(edit).not.toHaveBeenCalled()
+    expect(store.getState().trays[0]!.cells).toHaveLength(3)
+  })
+
   it('shows cell states and germination per variety', async () => {
     await show()
     expect(cell(0).getAttribute('aria-label')).toBe('Row 1, cell 1: Tomato Mushroom Basket, up')
@@ -107,7 +135,7 @@ describe('Trays', () => {
   it('locks the size once cells are sown, and deletes a tray after confirming', async () => {
     const { store, user } = await show()
     expect((screen.getByRole('combobox', { name: 'Size' }) as HTMLSelectElement).disabled).toBe(true)
-    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await user.click(screen.getByRole('button', { name: 'Delete tray' }))
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
     expect(store.getState().trays).toEqual([])
   })

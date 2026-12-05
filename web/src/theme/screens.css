@@ -1123,9 +1123,15 @@
 
 .tray-head {
   display: grid;
-  grid-template-columns: minmax(140px, 1fr) auto auto auto;
+  grid-template-columns: minmax(140px, 1fr) auto auto;
   align-items: end;
   gap: 10px;
+}
+
+.tray-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
 }
 
 .tray-day {
@@ -1345,10 +1351,17 @@
     grid-column: 1 / -1;
   }
 
+  /* Upright, the tray is shown turned (Trays.tsx); vertical swipes still scroll the page,
+     sideways drags paint. A swipe the browser takes cancels the stroke. */
   .tray-grid {
     gap: 3px;
     padding: 6px;
     border-radius: 14px;
+    touch-action: pan-y;
+  }
+
+  .tray-foot .button {
+    min-height: 44px;
   }
 
   .tray-row {

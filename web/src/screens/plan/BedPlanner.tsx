@@ -13,6 +13,7 @@ const FAMILY_COLOUR: Record<string, string> = {
 }
 const HEIGHT_COLOUR = { tall: '#6B5B3E', medium: '#8C7A55', short: '#A6976F' } as const
 const SIZE = { tall: 64, medium: 50, short: 38 } as const
+// The visible label is the height alone: the North edge and South edge lines already sit around the bed.
 const BANDS = ['North edge · tall', 'Middle · medium', 'South edge · short']
 
 /** Two letters for a plant circle: initials of two words, else the first two letters. */
@@ -104,7 +105,7 @@ export function BedPlanner(props: {
           <div className={`bed-top${round ? ' round' : ''}`}>
             {BANDS.map((label, band) => (
               <div className="band" key={label} role="group" aria-label={label}>
-                <span className="band-label">{label}</span>
+                <span className="band-label">{label.split(' · ')[1]}</span>
                 {placed
                   .filter(p => bandOf(p.height) === band)
                   .map((p, i) => {

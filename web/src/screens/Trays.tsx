@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import type { CellState, Seed, Tray, TrayCell } from '../data/types'
 import { useGarden, useGardenStore } from '../store/useGarden'
@@ -35,6 +35,20 @@ const SIZES: [number, number][] = [
 const PALETTE = ['#2E8B57', '#C2571A', '#3A6FB0', '#A23E8C', '#B8860B', '#1C8C8C', '#7A5BC2', '#8C5A2E', '#C23B4E', '#5A7A1E']
 
 const STATE_NAME: Record<CellState, string> = { sown: 'sown', up: 'up', failed: 'failed' }
+
+const PHONE = '(max-width: 767px)'
+
+/** True on a phone-width screen; false where matchMedia is missing (tests). */
+function usePhone() {
+  return useSyncExternalStore(
+    notify => {
+      const mq = window.matchMedia?.(PHONE)
+      mq?.addEventListener('change', notify)
+      return () => mq?.removeEventListener('change', notify)
+    },
+    () => window.matchMedia?.(PHONE).matches ?? false,
+  )
+}
 
 /** Seed trays: sow cells by dragging, then check what came up. */
 export function Trays() {
@@ -100,9 +114,12 @@ export function Trays() {
             <span className="tray-chip-count">{t.cells.length}</span>
           </button>
         ))}
-        <button type="button" className="button" onClick={add} disabled={!canEdit}>
-          New tray
-        </button>
+        {/* With no trays the empty state's Start a tray is the one way in. */}
+        {trays.length > 0 && (
+          <button type="button" className="button" onClick={add} disabled={!canEdit}>
+            New tray
+          </button>
+        )}
       </div>
       {tray ? (
         <TrayBoard
@@ -147,6 +164,11 @@ function TrayBoard({ tray, index, trays, seeds, canEdit, onDelete }: BoardProps)
   const [seed, setSeed] = useState(() => tray.cells[tray.cells.length - 1]?.seed ?? current[0]?.id ?? '')
   const [stroke, setStroke] = useState<Map<number, TrayCell | null> | null>(null)
   const grid = useRef<HTMLDivElement>(null)
+  // A phone held upright shows the tray turned a quarter, so its cells are about twice as big.
+  const tall = usePhone()
+  const shownRows = tall ? tray.cols : tray.rows
+  const shownCols = tall ? tray.rows : tray.cols
+  const cellOf = (row: number, col: number) => (tall ? col * tray.cols + row : row * tray.cols + col)
   const drag = useRef<{ check: CellState | null; last: number; changes: Map<number, TrayCell | null> } | null>(null)
 
   const edit = (fn: (t: Tray) => Tray) => store.editTrays(all => all.map((t, i) => (i === index ? fn(t) : t)))
@@ -201,10 +223,10 @@ function TrayBoard({ tray, index, trays, seeds, canEdit, onDelete }: BoardProps)
   function cellAt(x: number, y: number, target: EventTarget | null): number | null {
     const box = grid.current?.getBoundingClientRect()
     if (box && box.width > 0) {
-      const col = Math.floor(((x - box.left) / box.width) * tray.cols)
-      const row = Math.floor(((y - box.top) / box.height) * tray.rows)
-      if (col < 0 || row < 0 || col >= tray.cols || row >= tray.rows) return null
-      return row * tray.cols + col
+      const col = Math.floor(((x - box.left) / box.width) * shownCols)
+      const row = Math.floor(((y - box.top) / box.height) * shownRows)
+      if (col < 0 || row < 0 || col >= shownCols || row >= shownRows) return null
+      return cellOf(row, col)
     }
     // No layout (tests): use the element under the pointer.
     const el = target instanceof HTMLElement ? target.closest<HTMLElement>('[data-cell]') : null
@@ -227,6 +249,12 @@ function TrayBoard({ tray, index, trays, seeds, canEdit, onDelete }: BoardProps)
     if (!drag.current) return
     const cell = cellAt(e.clientX, e.clientY, e.target)
     if (cell !== null) touch(cell)
+  }
+
+  /** A stroke the browser took over (a scroll) is dropped, not saved. */
+  function cancel() {
+    drag.current = null
+    setStroke(null)
   }
 
   /** Keyboard: Enter or Space on a cell applies the mode to that one cell. */
@@ -285,9 +313,6 @@ function TrayBoard({ tray, index, trays, seeds, canEdit, onDelete }: BoardProps)
               ))}
             </select>
           </label>
-          <button type="button" className="button tray-delete" onClick={onDelete} disabled={!canEdit}>
-            Delete
-          </button>
         </div>
 
         <p className="tray-day">
@@ -332,24 +357,23 @@ function TrayBoard({ tray, index, trays, seeds, canEdit, onDelete }: BoardProps)
           className="tray-grid"
           data-mode={mode}
           data-editable={canEdit}
-          style={{ '--cols': tray.cols } as CSSProperties}
+          style={{ '--cols': shownCols } as CSSProperties}
           role="grid"
           aria-label={`${tray.name} cells`}
-          aria-rowcount={tray.rows}
-          aria-colcount={tray.cols}
+          aria-rowcount={shownRows}
+          aria-colcount={shownCols}
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={commit}
-          onPointerCancel={commit}
+          onPointerCancel={cancel}
         >
-          {Array.from({ length: tray.rows }, (_, row) => (
+          {Array.from({ length: shownRows }, (_, row) => (
             <div key={row} role="row" className="tray-row">
-              {Array.from({ length: tray.cols }, (_, col) => {
-                const n = row * tray.cols + col
+              {Array.from({ length: shownCols }, (_, col) => {
+                const n = cellOf(row, col)
+                const where = `Row ${Math.floor(n / tray.cols) + 1}, cell ${(n % tray.cols) + 1}`
                 const c = byCell.get(n)
-                const label = c
-                  ? `Row ${row + 1}, cell ${col + 1}: ${seedLabel(c.seed, seeds)}, ${STATE_NAME[c.state]}`
-                  : `Row ${row + 1}, cell ${col + 1}: empty`
+                const label = c ? `${where}: ${seedLabel(c.seed, seeds)}, ${STATE_NAME[c.state]}` : `${where}: empty`
                 return (
                   <button
                     key={n}
@@ -397,6 +421,12 @@ function TrayBoard({ tray, index, trays, seeds, canEdit, onDelete }: BoardProps)
             ))}
           </ul>
         )}
+
+        <div className="tray-foot">
+          <button type="button" className="button danger-outline" onClick={onDelete} disabled={!canEdit}>
+            Delete tray
+          </button>
+        </div>
       </section>
 
       <aside className="card pad tray-stats" aria-label="Germination">

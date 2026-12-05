@@ -271,7 +271,7 @@ export function Walk() {
             <svg viewBox="-15 -15 30 30" className="size-10">
               <g ref={needleRef}>
                 <path d="M0,-12 L4,2 L0,0 L-4,2 Z" fill="var(--danger)" />
-                <text y="11" textAnchor="middle" fontSize="7" fontWeight="600" fill="currentColor">
+                <text y="12.5" textAnchor="middle" fontSize="9" fontWeight="700" fill="currentColor">
                   S
                 </text>
               </g>
