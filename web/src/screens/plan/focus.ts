@@ -13,7 +13,7 @@ import {
 
 /** Status colours for a bed's fit: meets, short, over, no target. */
 export const STATUS: Record<FitKind, string> = { ok: '#1F7A4D', short: '#C0352B', over: '#B25E00', none: '#AEAEB2' }
-export const STATUS_WORD: Record<FitKind, string> = { ok: 'Meets', short: 'Short', over: 'Over', none: '—' }
+export const STATUS_WORD: Record<FitKind, string> = { ok: 'Meets', short: 'Low sun', over: 'Over', none: '—' }
 
 /** The garden drawn as equal tiles: row A on the north side with the round bed after A1, row B under it. */
 const LAYOUT: (string | null)[][] = [

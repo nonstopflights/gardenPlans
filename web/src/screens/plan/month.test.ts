@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MONTHS, defaultMonth, monthName, parseMonth, seasonForMonth } from './month'
+import { MONTHS, defaultMonth, monthName, parseMonth, rememberMonth, seasonForMonth, storedMonth } from './month'
 
 describe('defaultMonth', () => {
   it('is the current month inside Mar–Oct', () => {
@@ -8,9 +8,9 @@ describe('defaultMonth', () => {
     expect(defaultMonth(new Date(2027, 9, 31))).toBe(10)
   })
 
-  it('clamps to the nearest of Mar and Oct outside the season', () => {
-    expect(defaultMonth(new Date(2026, 11, 3))).toBe(10)
-    expect(defaultMonth(new Date(2026, 10, 20))).toBe(10)
+  it('opens on the coming March outside the season', () => {
+    expect(defaultMonth(new Date(2026, 11, 3))).toBe(3)
+    expect(defaultMonth(new Date(2026, 10, 20))).toBe(3)
     expect(defaultMonth(new Date(2027, 0, 15))).toBe(3)
     expect(defaultMonth(new Date(2027, 1, 28))).toBe(3)
   })
@@ -37,4 +37,14 @@ it('names the months', () => {
   expect(MONTHS).toEqual([3, 4, 5, 6, 7, 8, 9, 10])
   expect(monthName(6)).toBe('June')
   expect(monthName(6, 'short')).toBe('Jun')
+})
+
+describe('shared month', () => {
+  it('remembers a season month and ignores anything else', () => {
+    expect(storedMonth()).toBeNull()
+    rememberMonth(7)
+    expect(storedMonth()).toBe(7)
+    sessionStorage.setItem('garden.month', '12')
+    expect(storedMonth()).toBeNull()
+  })
 })

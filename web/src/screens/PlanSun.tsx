@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useGarden } from '../store/useGarden'
 import { groundSteps, weatherYearFor, type Light } from '../sun/ground'
@@ -11,7 +11,7 @@ import { Filmstrip } from './plan/Filmstrip'
 import { FocusCards } from './plan/FocusCards'
 import { makeFocus } from './plan/focus'
 import { MonthScrubber } from './plan/MonthScrubber'
-import { defaultMonth, monthName, parseMonth } from './plan/month'
+import { defaultMonth, monthName, parseMonth, rememberMonth, storedMonth } from './plan/month'
 import { useGround } from './plan/useGround'
 
 const LIGHTS: { id: Light; label: string }[] = [
@@ -37,7 +37,8 @@ export function PlanSun() {
   const seeds = useGarden(s => s.seeds)
   const [params, setParams] = useSearchParams()
   const [showGround, setShowGround] = useState(true)
-  const month = parseMonth(params.get('month'), defaultMonth(new Date()))
+  const month = parseMonth(params.get('month'), storedMonth() ?? defaultMonth(new Date()))
+  useEffect(() => rememberMonth(month), [month])
   const wanted = parseLight(params.get('light'))
   // Light modes only exist as a computed layer, so they always show it.
   const ground = useGround(month, wanted, showGround || wanted !== 'hours')

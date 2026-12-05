@@ -14,7 +14,7 @@ export function dayOfYear(m: number, d: number): number {
   return Math.round((Date.UTC(WALK_YEAR, m - 1, d) - Date.UTC(WALK_YEAR, 0, 0)) / 86400000)
 }
 
-/** Today's month and day in the plan year; outside Mar–Oct, the 15th of the nearer of March and October. */
+/** Today's month and day in the plan year; outside Mar–Oct, March 15. */
 export function defaultDay(now: Date): number {
   const m = now.getMonth() + 1
   const clamped = defaultMonth(now)

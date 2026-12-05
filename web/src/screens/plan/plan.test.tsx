@@ -42,9 +42,9 @@ describe('Plan and sun', () => {
   it('picks the month from the month picker', async () => {
     const user = userEvent.setup()
     show('/?bed=A4&month=6&view=map')
-    await user.click(screen.getByRole('button', { name: 'July' }))
+    await user.click(screen.getByRole('button', { name: /^July,/ }))
     expect(whereNow()).toBe('/?bed=A4&month=7&view=map')
-    expect(screen.getByRole('button', { name: 'July' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: /^July,/ }).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('shows every bed as an equal tile and focuses one on tap', async () => {
@@ -138,8 +138,11 @@ describe('Plan and sun, month by month', () => {
     expect(whereNow()).toBe('/?month=5')
     await user.click(screen.getByRole('button', { name: 'Previous month' }))
     await user.click(screen.getByRole('button', { name: 'Previous month' }))
-    await user.click(screen.getByRole('button', { name: 'Previous month' }))
-    expect(whereNow()).toBe('/?month=10')
+    expect(whereNow()).toBe('/?month=3')
+    // The season has ends: March doesn't step back to October.
+    expect(screen.getByRole('button', { name: 'Previous month' }).hasAttribute('disabled')).toBe(true)
+    await user.keyboard('{ArrowLeft}')
+    expect(whereNow()).toBe('/?month=3')
   })
 
   it('shows the garden numbers and the biggest changes from last month', () => {

@@ -9,9 +9,11 @@
 @import './garden-cards.css' layer(legacy);
 @import './base.css' layer(legacy);
 @import './screens.css' layer(legacy);
+@import './demo.css' layer(legacy);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
 @source '../components/ui';
+@source '../components/MonthStrip.tsx';
 @source '../screens/Walk.tsx';
 @source '../screens/walk';
 

@@ -10,12 +10,13 @@ export function monthName(m: number, style: 'long' | 'short' = 'long'): string {
   return style === 'short' ? name.slice(0, 3) : name
 }
 
-/** The current month, clamped into Mar–Oct: Jan and Feb open on March, Nov and Dec on October. */
+/**
+ * The current month inside Mar–Oct; outside it, March. Off-season the useful question is what the
+ * coming season holds, and opening on October showed every bed at its worst.
+ */
 export function defaultMonth(now: Date): number {
   const m = now.getMonth() + 1
-  if (m < 3) return 3
-  if (m > 10) return 10
-  return m
+  return m >= 3 && m <= 10 ? m : 3
 }
 
 export function seasonForMonth(m: number): Season {
@@ -31,3 +32,24 @@ export function parseMonth(raw: string | null, fallback: number): number {
 }
 
 export const formatHours = (h: number): string => h.toFixed(1)
+
+// Plan and the walkthrough share the month a person last looked at, for this tab only, so moving
+// between them doesn't jump back to today's month.
+const MONTH_KEY = 'garden.month'
+
+export function storedMonth(): number | null {
+  try {
+    const m = Number(sessionStorage.getItem(MONTH_KEY))
+    return Number.isInteger(m) && m >= 3 && m <= 10 ? m : null
+  } catch {
+    return null
+  }
+}
+
+export function rememberMonth(m: number): void {
+  try {
+    sessionStorage.setItem(MONTH_KEY, String(m))
+  } catch {
+    // Storage can be blocked (private mode); the month just won't carry over.
+  }
+}

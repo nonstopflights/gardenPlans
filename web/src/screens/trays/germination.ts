@@ -36,8 +36,18 @@ export function germination(cells: TrayCell[]): VarietyCount[] {
   return [...rows.values()]
 }
 
-/** Whole-number percent of sown cells that came up. */
-export const upPercent = (r: { cells: number; up: number }) => (r.cells === 0 ? 0 : Math.round((r.up / r.cells) * 100))
+/**
+ * Whole-number percent of decided cells (up or failed) that came up, or null before any are decided.
+ * Waiting cells are left out: counting them as misses made a fresh tray read as a poor one.
+ */
+export const upPercent = (r: { up: number; failed: number }): number | null =>
+  r.up + r.failed === 0 ? null : Math.round((r.up / (r.up + r.failed)) * 100)
+
+/** "50%", or "—" while nothing has come up or failed yet. */
+export const upPercentText = (r: { up: number; failed: number }): string => {
+  const p = upPercent(r)
+  return p === null ? '—' : `${p}%`
+}
 
 /** Totals for every tray sown in `year`. */
 export function yearTotals(trays: Tray[], year: string) {

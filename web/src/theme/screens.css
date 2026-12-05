@@ -238,103 +238,6 @@
   border: 1.5px solid #FFFFFF;
 }
 
-.film {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 20px;
-}
-
-.film-row {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  gap: 6px;
-}
-
-.film-play {
-  display: grid;
-  place-items: center;
-  min-height: 64px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  cursor: pointer;
-  transition: transform 0.12s ease;
-}
-
-.film-play:active {
-  transform: scale(0.96);
-}
-
-.film-months {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.film-month {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  min-height: 64px;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 12px;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.film-month[aria-pressed='true'] {
-  box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5px var(--accent);
-  transform: translateY(-2px);
-}
-
-.film-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-}
-
-.film-name {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.film-hours {
-  font-size: 20px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.film-hours small {
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.film-pick {
-  overflow: hidden;
-  font-size: 11px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  opacity: 0.85;
-}
-
-.film-scrub {
-  padding-left: 50px;
-}
-
-.film-scrub input {
-  width: 100%;
-  height: 24px;
-  margin: 0;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
 .tiles-scroll {
   overflow-x: auto;
   margin: -4px;
@@ -757,11 +660,6 @@
 }
 
 @media (max-width: 900px) {
-  .film-row {
-    grid-template-columns: 44px minmax(0, 1fr);
-  }
-
-  .film-months,
   .season-strip {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -1750,62 +1648,7 @@
 
 .scrub .card { min-width: 0; }
 
-.scrub-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 10px;
-}
-
-.scrub-ctrls { display: flex; gap: 6px; }
-
-.ibtn {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--card);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.ibtn:hover { background: var(--fill); }
-.ibtn svg { width: 16px; height: 16px; }
-.ibtn.primary { background: var(--ink); border-color: var(--ink); color: var(--card); }
-
-.scrub-months {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 4px;
-  min-width: 0;
-  padding: 4px;
-  border-radius: var(--radius-control);
-  background: var(--fill);
-}
-
-.scrub-month {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 4px 7px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  cursor: pointer;
-}
-
-.scrub-month:hover { color: var(--ink); }
-.scrub-month[aria-pressed='true'] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.1); }
-.scrub-month .ml { font-size: 13px; font-weight: 600; }
-.scrub-month .mh { font-size: 11px; font-variant-numeric: tabular-nums; }
-.scrub-month .sw { width: 100%; max-width: 56px; height: 4px; border-radius: 2px; }
+.scrub-bar { padding: 10px; }
 
 .scrub-main {
   display: grid;
@@ -1846,7 +1689,7 @@
 
 .scrub-tile:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgb(0 0 0 / 0.08); }
 .scrub-tile[aria-pressed='true'] { outline: 2px solid var(--ink); outline-offset: 2px; }
-.scrub-tile .tid { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; }
+.scrub-tile .tid { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; }
 .scrub-tile .tht { font-size: 11px; font-weight: 600; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.04em; }
 .scrub-tile .thr { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .scrub-tile .thr small { margin-left: 2px; font-size: 12px; font-weight: 500; opacity: 0.75; }
@@ -2075,11 +1918,20 @@
 
 @media (max-width: 1000px) {
   .scrub-main { grid-template-columns: minmax(0, 1fr); }
-  .scrub-months { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .scrub-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 @media (max-width: 560px) {
   .scrub-sheet .tod li { grid-template-columns: 64px 1fr 40px; }
   .scrub-legend .push { margin-left: 0; }
+}
+
+/* Phones: every tap target at least 44 px tall (the beds on the map are the exception; the tiles
+   below the map are the touch way in). */
+@media (max-width: 767px) {
+  .scrub .mover,
+  .mini,
+  .seeds-move {
+    min-height: 44px;
+  }
 }

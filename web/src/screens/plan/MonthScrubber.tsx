@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { MonthStrip } from '../../components/MonthStrip'
 import type { Planting, Seed, StaticData } from '../../data/types'
 import { sunScale } from '../../sun/ramp'
 import { needText, suggest, type Suggestion } from '../../sun/suggest'
@@ -26,7 +27,8 @@ function change(cur: number, prev: number | null): Change | null {
 }
 
 const prevOf = (m: number) => (m > MONTHS[0] ? m - 1 : null)
-const wrap = (m: number) => (m > 10 ? 3 : m < 3 ? 10 : m)
+const FIRST = MONTHS[0]
+const LAST = MONTHS[MONTHS.length - 1]
 
 /**
  * Plan › Sun as a month scrubber: every bed as an equal tile coloured by its sun, stepped or played
@@ -43,23 +45,17 @@ export function MonthScrubber(props: {
   onBed: (b: string | null) => void
 }) {
   const { data, planting, seeds, focus, month, bed, onMonth, onBed } = props
-  const [playing, setPlaying] = useState(false)
   const latest = useRef({ month, onMonth, bed, onBed })
   useEffect(() => {
     latest.current = { month, onMonth, bed, onBed }
   })
   useEffect(() => {
-    if (!playing) return
-    const t = setInterval(() => latest.current.onMonth(wrap(latest.current.month + 1)), 1100)
-    return () => clearInterval(t)
-  }, [playing])
-  useEffect(() => {
     function key(e: KeyboardEvent) {
       const el = e.target as HTMLElement | null
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
       const { month: m, onMonth: go, bed: open, onBed: pick } = latest.current
-      if (e.key === 'ArrowRight') go(wrap(m + 1))
-      else if (e.key === 'ArrowLeft') go(wrap(m - 1))
+      if (e.key === 'ArrowRight') go(Math.min(LAST, m + 1))
+      else if (e.key === 'ArrowLeft') go(Math.max(FIRST, m - 1))
       else if (e.key === 'Escape' && open) pick(null)
     }
     window.addEventListener('keydown', key)
@@ -88,56 +84,15 @@ export function MonthScrubber(props: {
   return (
     <div className="scrub">
       <section className="card scrub-bar" aria-label="Months">
-        <div className="scrub-ctrls">
-          <button type="button" className="ibtn" aria-label="Previous month" onClick={() => onMonth(wrap(month - 1))}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="ibtn primary"
-            aria-label={playing ? 'Pause' : 'Play through the months'}
-            aria-pressed={playing}
-            onClick={() => setPlaying(p => !p)}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-              {playing ? (
-                <>
-                  <rect x="6" y="5" width="4" height="14" rx="1" />
-                  <rect x="14" y="5" width="4" height="14" rx="1" />
-                </>
-              ) : (
-                <path d="M7 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 7 5.5z" />
-              )}
-            </svg>
-          </button>
-          <button type="button" className="ibtn" aria-label="Next month" onClick={() => onMonth(wrap(month + 1))}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m9 18 6-6-6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-        </div>
-        <div className="scrub-months" role="group" aria-label="Month">
-          {MONTHS.map(m => {
+        <MonthStrip
+          month={month}
+          onMonth={onMonth}
+          playable
+          cell={m => {
             const avg = garden.get(m) ?? 0
-            return (
-              <button
-                key={m}
-                type="button"
-                className="scrub-month"
-                data-month={m}
-                aria-label={monthName(m)}
-                aria-pressed={m === month}
-                onClick={() => onMonth(m)}
-              >
-                <span className="ml">{monthName(m, 'short')}</span>
-                <span className="sw" style={{ background: sunScale(avg).fill }} aria-hidden="true" />
-                <span className="mh">{formatHours(avg)} h</span>
-              </button>
-            )
-          })}
-        </div>
+            return { swatch: sunScale(avg).fill, value: `${formatHours(avg)} h`, label: `${monthName(m)}, ${formatHours(avg)} hours garden average` }
+          }}
+        />
       </section>
 
       <div className="scrub-main">

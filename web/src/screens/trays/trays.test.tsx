@@ -34,7 +34,9 @@ const cell = (n: number) => document.querySelector<HTMLElement>(`[data-cell="${n
 describe('germination helpers', () => {
   it('counts each variety and the year', () => {
     expect(germination(TRAY.cells)).toEqual([{ seed: 'tomato-mushroom-basket', cells: 3, up: 1, failed: 1, waiting: 1 }])
-    expect(upPercent({ cells: 3, up: 1 })).toBe(33)
+    expect(upPercent({ up: 1, failed: 1 })).toBe(50)
+    expect(upPercent({ up: 2, failed: 0 })).toBe(100)
+    expect(upPercent({ up: 0, failed: 0 })).toBeNull()
     expect(yearTotals([TRAY, { ...TRAY, id: 'x', sown: '2026-04-01' }], '2027')).toMatchObject({ trays: 1, cells: 3, up: 1 })
     expect([nextState('sown'), nextState('up'), nextState('failed')]).toEqual(['up', 'failed', 'sown'])
   })
@@ -57,7 +59,7 @@ describe('Trays', () => {
     expect(cell(3).dataset.state).toBe('empty')
     const stats = screen.getByRole('complementary', { name: 'Germination' })
     expect(within(stats).getByRole('img', { name: '1 up, 1 failed, 1 waiting of 3' })).toBeTruthy()
-    expect(within(stats).getAllByText('33%').length).toBeGreaterThan(0)
+    expect(within(stats).getAllByText('50%').length).toBeGreaterThan(0)
   })
 
   it('sows a dragged stroke as one edit', async () => {

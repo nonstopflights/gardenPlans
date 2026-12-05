@@ -59,19 +59,44 @@ describe('Plants', () => {
     expect(store.getState().plants.find(p => p.id === 'kale-premier-blend')!.name).toBe('Collards')
   })
 
-  it('Add creates "New plant" in the filtered bed and opens it', async () => {
-    const { store, user } = await show()
+  it('Add opens an empty form and saves nothing until Add to plants', async () => {
+    const { store, edit, user } = await show()
     await user.selectOptions(screen.getByRole('combobox', { name: 'Bed' }), 'B3')
     await user.click(screen.getByRole('button', { name: 'Add plant' }))
+    const editor = screen.getByRole('region', { name: 'Plant editor' })
+    expect(within(editor).getByRole('heading', { name: 'New plant' })).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'Id' })).toBeNull()
+    expect(edit).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Add to plants' }))
+    expect(edit).not.toHaveBeenCalled()
+    expect(screen.getByText('Give the plant a name')).toBeTruthy()
+
+    await user.type(field('Name'), 'Chard')
+    await user.type(field('Variety'), 'Bright Lights')
+    await user.click(screen.getByRole('button', { name: 'Add to plants' }))
+    expect(edit).toHaveBeenCalledTimes(1)
     const added = store.getState().plants.at(-1)!
-    expect(added).toMatchObject({ id: 'new-plant', name: 'New plant', tray: 1, bed: 'B3', season: 'spring' })
+    expect(added).toMatchObject({ id: 'chard-bright-lights', name: 'Chard', variety: 'Bright Lights', tray: 1, bed: 'B3', season: 'spring' })
     expect(bodyRows()).toHaveLength(5)
-    expect(field('Name').value).toBe('New plant')
+    expect(field('Id').value).toBe('chard-bright-lights')
+  })
+
+  it('Cancel on a new plant leaves the list as it was', async () => {
+    const { store, edit, user } = await show()
+    await user.click(screen.getByRole('button', { name: 'Add plant' }))
+    await user.type(field('Name'), 'Chard')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(edit).not.toHaveBeenCalled()
+    expect(store.getState().plants).toHaveLength(filePlants.length)
+    expect(screen.queryByRole('region', { name: 'Plant editor' })).toBeNull()
   })
 
   it('Add without a bed filter uses A1', async () => {
     const { store, user } = await show()
     await user.click(screen.getByRole('button', { name: 'Add plant' }))
+    await user.type(field('Name'), 'Chard{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Add to plants' }))
     expect(store.getState().plants.at(-1)!.bed).toBe('A1')
   })
 

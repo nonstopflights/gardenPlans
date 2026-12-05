@@ -99,7 +99,18 @@ function parseTray(text: string, was: number | null): number | null {
   return Number.isInteger(n) ? n : was
 }
 
-/** Edits one plant. Text fields commit on blur or Enter; selects and the checkbox commit at once. */
+/** What the editor needs for a plant that isn't saved yet: it is added or dropped as a whole. */
+export interface NewPlant {
+  /** Set after an Add with no name. */
+  nameMissing: boolean
+  onAdd: () => void
+  onCancel: () => void
+}
+
+/**
+ * Edits one plant. Text fields commit on blur or Enter; selects and the checkbox commit at once.
+ * With `isNew`, nothing reaches the garden until Add, and the id is made from the name then.
+ */
 export function PlantEditor(props: {
   plant: Plant
   bedIds: string[]
@@ -108,8 +119,9 @@ export function PlantEditor(props: {
   onChange: (plant: Plant) => void
   onDuplicate: () => void
   onDelete: () => void
+  isNew?: NewPlant
 }) {
-  const { plant, bedIds, problems, disabled, onChange, onDuplicate, onDelete } = props
+  const { plant, bedIds, problems, disabled, onChange, onDuplicate, onDelete, isNew } = props
   const label = plantLabel(plant)
   const set = (patch: Partial<Plant>) => onChange({ ...plant, ...patch })
   const root = useRef<HTMLElement>(null)
@@ -121,18 +133,24 @@ export function PlantEditor(props: {
 
   const mentions = (m: string) => m.includes(`id ${plant.id}`) || m.includes(`"${plant.id}"`)
   const idErrors = problems.filter(mentions)
-  const nameErrors = problems.filter(m => m === `A plant (${plant.id}) has no name`)
+  const nameErrors = isNew
+    ? isNew.nameMissing && plant.name.trim() === ''
+      ? ['Give the plant a name']
+      : []
+    : problems.filter(m => m === `A plant (${plant.id}) has no name`)
   const trayErrors = problems.filter(m => m === `${label}: tray must be 1 or more`)
 
   return (
     <section className="card pad plant-editor" aria-label="Plant editor" ref={root}>
       <div className="card-head">
-        <h2>{label.trim() === '' ? 'Unnamed plant' : label}</h2>
+        <h2>{isNew ? 'New plant' : label.trim() === '' ? 'Unnamed plant' : label}</h2>
       </div>
       <div className="plant-form">
         <TextField label="Name" value={plant.name} disabled={disabled} errors={nameErrors} onCommit={name => set({ name })} />
         <TextField label="Variety" value={plant.variety} disabled={disabled} onCommit={variety => set({ variety })} />
-        <TextField label="Id" value={plant.id} disabled={disabled} errors={idErrors} onCommit={id => set({ id: id.trim() })} />
+        {!isNew && (
+          <TextField label="Id" value={plant.id} disabled={disabled} errors={idErrors} onCommit={id => set({ id: id.trim() })} />
+        )}
         <TextField label="Family" value={plant.family} disabled={disabled} onCommit={family => set({ family: family.trim() })} />
         <Select
           label="Bed"
@@ -187,14 +205,25 @@ export function PlantEditor(props: {
           />
         </div>
       </div>
-      <div className="plant-actions">
-        <button type="button" className="button" disabled={disabled} onClick={onDuplicate}>
-          Duplicate
-        </button>
-        <button type="button" className="button danger-outline" disabled={disabled} onClick={onDelete}>
-          Delete
-        </button>
-      </div>
+      {isNew ? (
+        <div className="plant-actions">
+          <button type="button" className="button" onClick={isNew.onCancel}>
+            Cancel
+          </button>
+          <button type="button" className="button primary" disabled={disabled} onClick={isNew.onAdd}>
+            Add to plants
+          </button>
+        </div>
+      ) : (
+        <div className="plant-actions">
+          <button type="button" className="button" disabled={disabled} onClick={onDuplicate}>
+            Duplicate
+          </button>
+          <button type="button" className="button danger-outline" disabled={disabled} onClick={onDelete}>
+            Delete
+          </button>
+        </div>
+      )}
     </section>
   )
 }

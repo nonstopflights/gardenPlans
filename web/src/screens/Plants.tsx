@@ -20,6 +20,9 @@ export function Plants() {
   const [family, setFamily] = useState('')
   const [selected, setSelected] = useState<number | null>(null)
   const [confirming, setConfirming] = useState(false)
+  // A plant being added lives here until Add, so opening the form and backing out leaves no record.
+  const [draft, setDraft] = useState<Plant | null>(null)
+  const [nameMissing, setNameMissing] = useState(false)
 
   const bedIds = useMemo(() => data?.beds.map(b => b.id) ?? [], [data])
   const families = useMemo(() => [...new Set(plants.map(p => p.family).filter(f => f !== ''))].sort(), [plants])
@@ -37,10 +40,12 @@ export function Plants() {
   const current = selected !== null ? plants[selected] : undefined
   const taken = () => new Set(plants.map(p => p.id))
 
-  function add() {
-    const plant: Plant = {
-      id: slugId('New plant', '', taken()),
-      name: 'New plant',
+  function startNew() {
+    setSelected(null)
+    setNameMissing(false)
+    setDraft({
+      id: '',
+      name: '',
       variety: '',
       family: family,
       tray: 1,
@@ -48,8 +53,19 @@ export function Plants() {
       seedsReady: false,
       bed: bed || bedIds[0] || 'A1',
       season: 'spring',
+    })
+  }
+
+  function addDraft() {
+    if (!draft) return
+    const name = draft.name.trim()
+    if (name === '') {
+      setNameMissing(true)
+      return
     }
+    const plant = { ...draft, name, id: slugId(name, draft.variety, taken()) }
     store.editPlants(p => [...p, plant])
+    setDraft(null)
     setSelected(plants.length)
   }
 
@@ -69,7 +85,7 @@ export function Plants() {
   }
 
   return (
-    <div className={`plants-layout${current ? ' editing' : ''}`}>
+    <div className={`plants-layout${current || draft ? ' editing' : ''}`}>
       <section className="card pad" aria-label="Plant list">
         <div className="plant-toolbar">
           <label className="field search">
@@ -103,7 +119,7 @@ export function Plants() {
               ))}
             </select>
           </label>
-          <button type="button" className="button primary" disabled={!canEdit} onClick={add}>
+          <button type="button" className="button primary" disabled={!canEdit} onClick={startNew}>
             Add plant
           </button>
         </div>
@@ -134,7 +150,10 @@ export function Plants() {
                     type="button"
                     className="row-button"
                     aria-pressed={index === selected}
-                    onClick={() => setSelected(index)}
+                    onClick={() => {
+                      setDraft(null)
+                      setSelected(index)
+                    }}
                   >
                     {plantLabel(plant) || plant.id}
                   </button>
@@ -156,7 +175,19 @@ export function Plants() {
           {shown.length} of {plants.length} plants
         </p>
       </section>
-      {current && (
+      {draft && (
+        <PlantEditor
+          plant={draft}
+          bedIds={bedIds}
+          problems={[]}
+          disabled={!canEdit}
+          onChange={setDraft}
+          onDuplicate={() => {}}
+          onDelete={() => {}}
+          isNew={{ nameMissing, onAdd: addDraft, onCancel: () => setDraft(null) }}
+        />
+      )}
+      {!draft && current && (
         <PlantEditor
           plant={current}
           bedIds={bedIds}

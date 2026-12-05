@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useGarden, useGardenStore } from '../store/useGarden'
+import { DemoDirector, START_DEMO } from '../demo/DemoDirector'
 import { SaveStatusPill } from './SaveStatus'
 import { SproutMark } from './SignIn'
 
@@ -81,6 +82,7 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
         </nav>
       </aside>
       <div className="main">
+        <DemoDirector />
         <header className="topbar">
           <h1>{title}</h1>
           <SaveStatusPill status={status} />
@@ -137,6 +139,16 @@ function Menu({ onSignOut }: { onSignOut: () => void }) {
       </button>
       {open && (
         <div className="menu-panel card" id={id}>
+          <button
+            type="button"
+            className="menu-item"
+            onClick={() => {
+              setOpen(false)
+              window.dispatchEvent(new Event(START_DEMO))
+            }}
+          >
+            Present demo
+          </button>
           <button
             type="button"
             className="menu-item"

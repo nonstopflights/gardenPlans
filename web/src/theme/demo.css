@@ -1,0 +1,208 @@
+/* Presenter mode (src/demo). Captions sit over the live app; title cards cover it.
+   Motion: entrances only, 320 ms ease-out rise + fade, title card lines staggered 70 ms.
+   A new chapter replaces the old caption at once, so rapid key presses never queue animations.
+   Reduced motion: opacity only, 150 ms. */
+.demo {
+  --demo-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --demo-in: 320ms;
+  /* No box of its own, so the sticky caption sticks for the whole page, not just this wrapper. */
+  display: contents;
+}
+
+.demo-on .topbar { display: none; }
+/* Scrolled-to sections land below the sticky caption. */
+.demo-on { scroll-padding-top: 120px; }
+
+/* The caption sits in the page flow where the top bar was, and sticks while the page scrolls. */
+.demo-band {
+  position: sticky;
+  top: 12px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+.demo-band .demo-caption { flex: 1; min-width: 0; }
+/* An open bed sheet (Plan › Sun) takes the right edge; the caption floats over the dimmed page left of it. */
+@media (min-width: 900px) {
+  .demo-on:has(.scrub-sheet) .demo-band {
+    position: fixed;
+    left: 16px;
+    right: calc(min(520px, 100vw) + 16px);
+    top: auto;
+    bottom: 16px;
+    margin: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .demo-on:has(.scrub-sheet) .demo-band .demo-caption { flex-basis: 100%; }
+}
+.demo-band:not(:has(.demo-caption)) { justify-content: flex-end; }
+
+.demo-caption {
+  position: relative;
+  overflow: hidden;
+  padding: 14px 18px 16px;
+  border-radius: 18px;
+  background: rgba(28, 28, 30, 0.82);
+  color: #fff;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  animation: demo-rise var(--demo-in) var(--demo-ease) both;
+}
+.demo-caption p { margin: 0; }
+.demo-kicker {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #7FD3A6;
+}
+.demo-count { color: rgba(255, 255, 255, 0.55); font-weight: 500; letter-spacing: 0; margin-left: 6px; }
+.demo-title {
+  margin-top: 2px !important;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.demo-line { margin-top: 4px !important; font-size: 15px; line-height: 1.4; color: rgba(255, 255, 255, 0.78); }
+
+/* Autoplay countdown along the caption's bottom edge. */
+.demo-timer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: #7FD3A6;
+  transform-origin: left;
+  animation: demo-count linear both;
+}
+
+.demo-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(28, 28, 30, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  pointer-events: auto;
+  opacity: 0.55;
+  transition: opacity 200ms ease-out;
+}
+.demo-controls:hover, .demo-controls:focus-within { opacity: 1; }
+
+.demo-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: 600 12px/1 var(--font);
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+.demo-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.demo-btn:disabled { opacity: 0.35; cursor: default; }
+.demo-btn:focus-visible, .demo-dots button:focus-visible { outline: 2px solid #7FD3A6; outline-offset: 2px; }
+.demo-auto[aria-pressed='true'] { background: #1F7A4D; }
+@media (hover: hover) and (pointer: fine) {
+  .demo-btn:not(:disabled):hover { background: rgba(255, 255, 255, 0.14); }
+  .demo-auto[aria-pressed='true']:hover { background: #26915C; }
+}
+
+.demo-dots { display: flex; gap: 2px; margin: 0; padding: 0 4px; list-style: none; }
+.demo-dots button {
+  display: block;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+}
+.demo-dots button::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.35);
+  transition: transform 200ms var(--demo-ease), background-color 200ms ease-out;
+}
+.demo-dots button.done::after { background: rgba(127, 211, 166, 0.7); }
+.demo-dots button[aria-current='step']::after { background: #7FD3A6; transform: scale(1.6); }
+
+/* Title cards: the live scene stays visible, blurred, behind the words. */
+.demo-card {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px 96px;
+  background: radial-gradient(ellipse at 50% 45%, rgba(18, 38, 28, 0.55), rgba(10, 14, 12, 0.82));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: demo-fade 500ms ease-out both;
+}
+.demo-card-inner { max-width: 760px; text-align: center; color: #fff; }
+.demo-card-inner > * { margin: 0; animation: demo-rise 520ms var(--demo-ease) both; }
+.demo-card-inner > :nth-child(2) { animation-delay: 70ms; }
+.demo-card-inner > :nth-child(3) { animation-delay: 140ms; }
+.demo-card-inner > :nth-child(4) { animation-delay: 900ms; }
+.demo-card .demo-kicker { font-size: 14px; }
+.demo-card-title {
+  margin-top: 10px !important;
+  font-family: var(--font-display);
+  font-size: clamp(40px, 7vw, 84px);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+.demo-card-line { margin-top: 18px !important; font-size: clamp(17px, 2vw, 22px); line-height: 1.45; color: rgba(255, 255, 255, 0.8); }
+.demo-hint { margin-top: 36px !important; font-size: 13px; color: rgba(255, 255, 255, 0.5); letter-spacing: 0.04em; }
+
+@keyframes demo-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes demo-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes demo-count {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Narrower screens drop the chapter dots; the caption's "n / total" still says where you are. */
+@media (max-width: 1180px) {
+  .demo-dots { display: none; }
+}
+
+@media (max-width: 600px) {
+  .demo-band { flex-wrap: wrap; margin-inline: 16px; }
+  .demo-band .demo-caption { flex-basis: 100%; }
+  .demo-controls { margin-inline: auto; }
+  .demo-title { font-size: 18px; }
+  .demo-line { font-size: 14px; }
+  .demo-dots button { width: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-caption, .demo-card-inner > * { animation: demo-fade 150ms ease-out both; animation-delay: 0ms !important; }
+  .demo-card { animation-duration: 150ms; }
+  .demo-dots button::after { transition: none; }
+}

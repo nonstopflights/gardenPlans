@@ -104,7 +104,10 @@ export interface Walk {
   setTime(y: number, m: number, d: number, minutes: number): void
   play(): void
   stop(): void
-  setView(view: ViewName): void
+  /** Fly to a viewpoint; `durationMs` stretches the flight (900 ms by default, instant with reduced motion). */
+  setView(view: ViewName, durationMs?: number): void
+  /** Slowly circle the orbit target (degrees a second); 0 stops. Ignored with reduced motion and in walk mode. */
+  setAutoRotate(degreesPerSecond: number): void
   /** Walk mode: move by whole steps (forward, right), for the on-screen pad. */
   step(forward: number, right: number): void
   /** Path-trace the current view in place; any movement or change returns to the live view. */
@@ -536,7 +539,7 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
     return hit ? hit.point.y : -1
   }
 
-  function setView(k: ViewName, instant = false) {
+  function setView(k: ViewName, instant = false, durationMs = 900) {
     const v = VIEWS[k]
     const pos = v.pos.clone()
     const tgt = v.tgt.clone()
@@ -553,7 +556,7 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
       controls.enabled = true
     }
     const t0 = mode === 'orbit' ? controls.target.clone() : tgt.clone()
-    anim = { p0: camera.position.clone(), t0, pos, tgt, dur: instant || reduce ? 0 : 900, s: performance.now() }
+    anim = { p0: camera.position.clone(), t0, pos, tgt, dur: instant || reduce ? 0 : durationMs, s: performance.now() }
   }
 
   // Walk input: drag to look, tap to walk there (or open a bed), WASD / arrows to move.
@@ -726,7 +729,7 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
     if (still) {
       /* camera frozen */
     } else if (mode === 'walk') camera.lookAt(v3.copy(camera.position).add(look))
-    else controls.update()
+    else controls.update(dt) // dt keeps auto-rotate the same speed at any frame rate
     if (playing) {
       playAcc += dt
       if (playAcc > (reduce ? 0.4 : 0.06)) {
@@ -743,20 +746,43 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
       const head = Math.atan2(v3.x, -v3.z)
       opts.needle.setAttribute('transform', `rotate(${-head / RAD})`)
     }
-    // Bed tags follow their beds.
+    // Bed tags follow their beds. Nearer beds claim their spot first, so a far tag that would sit on
+    // a near one (or under the view's own controls, marked data-walk-ui) is hidden rather than piled up.
     const w = canvas.clientWidth
     const h = canvas.clientHeight
-    for (const b of beds) {
-      if (!b.tag) continue
-      v3.copy(b.top).project(camera)
-      const d = camera.position.distanceTo(b.top)
-      if (v3.z > 1 || v3.z < -1 || d > 70) {
-        b.tag.style.display = 'none'
-        continue
+    if (opts.labels) {
+      const box = opts.labels.getBoundingClientRect()
+      const blocked = [...(opts.labels.parentElement?.querySelectorAll<HTMLElement>('[data-walk-ui]') ?? [])].map(
+        el => {
+          const r = el.getBoundingClientRect()
+          return { l: r.left - box.left - 24, r: r.right - box.left + 24, t: r.top - box.top - 14, b: r.bottom - box.top + 14 }
+        },
+      )
+      const placed: { x: number; y: number }[] = []
+      const order = beds
+        .filter(b => b.tag)
+        .map(b => ({ b, d: camera.position.distanceTo(b.top) }))
+        .sort((p, q) => p.d - q.d)
+      for (const { b, d } of order) {
+        const tag = b.tag!
+        v3.copy(b.top).project(camera)
+        const x = ((v3.x + 1) / 2) * w
+        const y = ((1 - v3.y) / 2) * h
+        const hide =
+          v3.z > 1 ||
+          v3.z < -1 ||
+          d > 70 ||
+          blocked.some(k => x > k.l && x < k.r && y > k.t && y < k.b) ||
+          placed.some(p => Math.abs(p.x - x) < 34 && Math.abs(p.y - y) < 22)
+        if (hide) {
+          tag.style.display = 'none'
+          continue
+        }
+        placed.push({ x, y })
+        tag.style.display = ''
+        tag.style.left = `${x}px`
+        tag.style.top = `${y}px`
       }
-      b.tag.style.display = ''
-      b.tag.style.left = `${((v3.x + 1) / 2) * w}px`
-      b.tag.style.top = `${((1 - v3.y) / 2) * h}px`
     }
     if (still && tracer) {
       // Past the cap the last frame stays on the canvas (preserveDrawingBuffer) and the GPU idles.
@@ -796,9 +822,14 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
     stop,
     renderStill,
     stopStill,
-    setView(k) {
+    setView(k, durationMs) {
       stopStill()
-      setView(k)
+      setView(k, false, durationMs)
+    },
+    setAutoRotate(degreesPerSecond) {
+      // OrbitControls' speed 1 is one turn every 60 s, i.e. 6° a second.
+      controls.autoRotate = !reduce && degreesPerSecond !== 0
+      controls.autoRotateSpeed = degreesPerSecond / 6
     },
     step(forward, right) {
       stopStill()

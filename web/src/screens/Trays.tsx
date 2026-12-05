@@ -11,7 +11,7 @@ import {
   nextState,
   seedLabel,
   today,
-  upPercent,
+  upPercentText,
   withChanges,
   yearTotals,
 } from './trays/germination'
@@ -157,6 +157,7 @@ function TrayBoard({ tray, index, trays, seeds, canEdit, onDelete }: BoardProps)
   const colours = new Map(counts.map((r, i) => [r.seed, PALETTE[i % PALETTE.length]!]))
   const sownCells = cells.length
   const up = cells.filter(c => c.state === 'up').length
+  const failed = cells.filter(c => c.state === 'failed').length
   const day = daysBetween(tray.sown, today())
   const year = tray.sown.slice(0, 4)
   const totals = yearTotals(
@@ -401,7 +402,7 @@ function TrayBoard({ tray, index, trays, seeds, canEdit, onDelete }: BoardProps)
       <aside className="card pad tray-stats" aria-label="Germination">
         <div className="card-head">
           <h2>Germination</h2>
-          <span className="tag">{sownCells === 0 ? '—' : `${upPercent({ cells: sownCells, up })}%`}</span>
+          <span className="tag">{upPercentText({ up, failed })}</span>
         </div>
         {counts.length === 0 ? (
           <p className="muted">Sow some cells to see how each variety comes up.</p>
@@ -412,7 +413,7 @@ function TrayBoard({ tray, index, trays, seeds, canEdit, onDelete }: BoardProps)
                 <div className="germ-row">
                   <span className="swatch" aria-hidden="true" />
                   <span className="germ-name">{seedLabel(r.seed, seeds)}</span>
-                  <strong className="germ-pct">{upPercent(r)}%</strong>
+                  <strong className="germ-pct">{upPercentText(r)}</strong>
                 </div>
                 <div
                   className="germ-bar"
@@ -433,9 +434,10 @@ function TrayBoard({ tray, index, trays, seeds, canEdit, onDelete }: BoardProps)
         <div className="germ-year">
           <p className="eyebrow">{year} so far</p>
           <p>
-            <strong>{totals.cells === 0 ? '—' : `${upPercent(totals)}%`}</strong>{' '}
+            <strong>{upPercentText(totals)}</strong>{' '}
             <span className="muted">
               up across {totals.trays} {totals.trays === 1 ? 'tray' : 'trays'} · {totals.cells} cells
+              {totals.waiting > 0 ? `, ${totals.waiting} waiting` : ''}
             </span>
           </p>
         </div>

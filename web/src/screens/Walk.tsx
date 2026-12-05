@@ -5,8 +5,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  ChevronLeft,
-  ChevronRight,
   Download,
   Pause,
   Play,
@@ -17,9 +15,12 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
+import { MonthStrip } from '@/components/MonthStrip'
+import { demoBus, type WalkCue } from '../demo/bus'
 import { useGarden } from '../store/useGarden'
 import { dayTimes } from '../sun/solar'
 import { WALK_YEAR, dateOf, defaultDay, formatTime } from '../walk/time'
+import { rememberMonth, storedMonth } from './plan/month'
 import {
   HOUR_STEPS,
   MONTH_FULL,
@@ -71,12 +72,18 @@ export function Walk() {
   const needleRef = useRef<SVGGElement>(null)
   const walkRef = useRef<WalkScene | null>(null)
   const [phase, setPhase] = useState<Phase>({ kind: 'loading', progress: 0 })
-  const [doy, setDoy] = useState(() => defaultDay(new Date()))
+  const [doy, setDoy] = useState(() => {
+    // Open on the month last chosen in Plan or here; today's date when that is this month.
+    const today = defaultDay(new Date())
+    const kept = storedMonth()
+    return kept && kept !== dateOf(today)[0] ? moveToMonth(kept, 15) : today
+  })
   const [minutes, setMinutes] = useState(10 * 60)
   const [playing, setPlaying] = useState(false)
   const [view, setView] = useState<ViewName>('overview')
   const [still, setStill] = useState<number | null>(null)
   const [month, day] = dateOf(doy)
+  useEffect(() => rememberMonth(month), [month])
   const timeRef = useRef({ month, day, minutes })
   timeRef.current = { month, day, minutes }
 
@@ -128,6 +135,33 @@ export function Walk() {
     walkRef.current?.setTime(YEAR, month, day, minutes)
   }, [month, day, minutes])
 
+  // Demo mode drives the same controls a person would. Cues wait until the scan has loaded,
+  // since loading resets the camera to the overview.
+  const ready0 = phase.kind === 'ready'
+  useEffect(() => {
+    if (!ready0) return
+    function apply(c: WalkCue) {
+      const walk = walkRef.current
+      if (!walk) return
+      if (c.month !== undefined) setDoy(d => moveToMonth(c.month!, dateOf(d)[1]))
+      if (c.minutes !== undefined) {
+        walk.stop()
+        setMinutes(c.minutes)
+      }
+      if (c.view) {
+        setView(c.view)
+        walk.setView(c.view, c.flyMs)
+      }
+      if (c.orbit !== undefined) walk.setAutoRotate(c.orbit)
+      if (c.play === true) {
+        // Let the new minutes reach the scene before the clock starts from them.
+        requestAnimationFrame(() => walkRef.current?.play())
+      } else if (c.play === false) walk.stop()
+    }
+    apply(demoBus.pending())
+    return demoBus.subscribe(apply)
+  }, [ready0])
+
   // Noon height for each season month only changes with the site.
   const monthHeights = useMemo(() => SEASON_MONTHS.map(m => noonHeight(m, lat, lon)), [lat, lon])
   const hourHeights = useMemo(() => HOUR_STEPS.map(t => sunAt(month, day, t, lat, lon).alt), [month, day, lat, lon])
@@ -137,7 +171,6 @@ export function Walk() {
   const sunUp = sun.alt > 0
   const sunPhrase = sunUp ? `sun ${sun.alt.toFixed(0)}° high in the ${compassName(sun.az)}` : 'sun below the horizon'
 
-  const seasonIdx = SEASON_MONTHS.indexOf(month)
   const stepIdx = hourStepIndex(minutes)
   const ready = phase.kind === 'ready'
 
@@ -148,11 +181,6 @@ export function Walk() {
 
   function chooseMonth(m: number) {
     setDoy(moveToMonth(m, day))
-  }
-
-  function shiftMonth(by: number) {
-    const i = seasonIdx < 0 ? 0 : seasonIdx + by
-    if (i >= 0 && i < SEASON_MONTHS.length) chooseMonth(SEASON_MONTHS[i])
   }
 
   function chooseTime(t: number) {
@@ -217,6 +245,7 @@ export function Walk() {
             )}
             role="group"
             aria-label="Viewpoint"
+            data-walk-ui
           >
             {(Object.keys(VIEW_NAMES) as ViewName[]).map(k => (
               <button
@@ -225,7 +254,7 @@ export function Walk() {
                 aria-pressed={view === k}
                 onClick={() => chooseView(k)}
                 className={cn(
-                  'inline-flex h-8 cursor-pointer items-center rounded-md border-0 bg-transparent px-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                  'inline-flex h-8 max-md:h-[44px] cursor-pointer items-center rounded-md border-0 bg-transparent px-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
                   view === k && 'bg-card text-foreground shadow-sm',
                 )}
               >
@@ -237,6 +266,7 @@ export function Walk() {
           <div
             className={cn('absolute top-3 right-3 grid size-12 place-items-center rounded-full text-foreground', glass)}
             aria-hidden="true"
+            data-walk-ui
           >
             <svg viewBox="-15 -15 30 30" className="size-10">
               <g ref={needleRef}>
@@ -254,6 +284,7 @@ export function Walk() {
                 className={cn('pointer-events-auto grid grid-cols-3 gap-1 rounded-xl p-1', glass)}
                 role="group"
                 aria-label="Move"
+                data-walk-ui
               >
                 <PadButton className="col-start-2" label="Step forward" onClick={() => walkRef.current?.step(1, 0)}>
                   <ArrowUp />
@@ -284,6 +315,7 @@ export function Walk() {
             <p
               className={cn('m-0 rounded-full px-3 py-1.5 text-[13px] text-muted-foreground', glass)}
               aria-live="polite"
+              data-walk-ui
             >
               <b className="font-semibold text-foreground">
                 {MONTH_SHORT[month - 1]} {day} · {formatTime(minutes)}
@@ -293,9 +325,9 @@ export function Walk() {
           </div>
 
           {ready && (
-            <div className="absolute right-3 bottom-3 flex flex-col items-end gap-2">
+            <div className="absolute right-3 bottom-3 flex flex-col items-end gap-2" data-walk-ui>
               {still === null ? (
-                <Button size="sm" variant="outline" className={glass} aria-pressed={false} onClick={toggleStill}>
+                <Button size="sm" variant="outline" className={cn(glass, 'max-md:h-[44px]')} aria-pressed={false} onClick={toggleStill}>
                   Render view
                 </Button>
               ) : (
@@ -348,45 +380,25 @@ export function Walk() {
 
         <Card className="gap-3 py-4" aria-label="Sun">
           <CardContent className="grid gap-3 px-4">
-            <ScrubRow label="Month">
-              <div className="flex gap-1">
-                <Button
-                  size="icon-sm"
-                  variant="outline"
-                  aria-label="Previous month"
-                  onClick={() => shiftMonth(-1)}
-                  disabled={seasonIdx === 0}
-                >
-                  <ChevronLeft />
-                </Button>
-                <Button
-                  size="icon-sm"
-                  variant="outline"
-                  aria-label="Next month"
-                  onClick={() => shiftMonth(1)}
-                  disabled={seasonIdx === SEASON_MONTHS.length - 1}
-                >
-                  <ChevronRight />
-                </Button>
-              </div>
-              <Segments label="Month">
-                {SEASON_MONTHS.map((m, i) => (
-                  <Segment
-                    key={m}
-                    active={m === month}
-                    onClick={() => chooseMonth(m)}
-                    aria-label={`${MONTH_FULL[m - 1]}, sun ${monthHeights[i].toFixed(0)}° at noon`}
-                    top={MONTH_SHORT[m - 1]}
-                    alt={monthHeights[i]}
-                  />
-                ))}
-              </Segments>
-            </ScrubRow>
+            <MonthStrip
+              compact
+              month={month}
+              onMonth={chooseMonth}
+              cell={m => {
+                const alt = monthHeights[SEASON_MONTHS.indexOf(m)] ?? 0
+                return {
+                  swatch: altitudeColor(alt),
+                  value: alt > 0 ? `${alt.toFixed(0)}°` : 'down',
+                  label: `${MONTH_FULL[m - 1]}, sun ${alt.toFixed(0)}° at noon`,
+                }
+              }}
+            />
 
             <ScrubRow label="Time">
               <div className="flex gap-1">
                 <Button
                   size="icon-sm"
+                  className="max-md:size-[44px]"
                   aria-label={playing ? 'Pause' : 'Play day'}
                   aria-pressed={playing}
                   onClick={togglePlay}
@@ -394,7 +406,7 @@ export function Walk() {
                 >
                   {playing ? <Pause /> : <Play />}
                 </Button>
-                <Button size="icon-sm" variant="outline" aria-label="Next two hours" onClick={nextStep}>
+                <Button size="icon-sm" variant="outline" className="max-md:size-[44px]" aria-label="Next two hours" onClick={nextStep}>
                   <SkipForward />
                 </Button>
               </div>
@@ -466,7 +478,7 @@ function PadButton({
   children: ReactNode
 }) {
   return (
-    <Button size="icon-sm" variant="outline" className={cn('size-9', className)} aria-label={label} onClick={onClick}>
+    <Button size="icon-sm" variant="outline" className={cn('size-9 max-md:size-[44px]', className)} aria-label={label} onClick={onClick}>
       {children}
     </Button>
   )
@@ -474,7 +486,7 @@ function PadButton({
 
 function ScrubRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 max-md:grid-cols-1 max-md:gap-2">
       <span className="sr-only">{label}</span>
       {children}
     </div>

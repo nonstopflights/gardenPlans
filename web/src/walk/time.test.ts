@@ -9,9 +9,9 @@ describe('walk date and time', () => {
     expect(dayOfYear(6, 21)).toBe(172)
   })
 
-  it('opens on today inside Mar–Oct and on the nearer edge month outside it', () => {
+  it('opens on today inside Mar–Oct and on March 15 outside it', () => {
     expect(dateOf(defaultDay(new Date(2026, 6, 4)))).toEqual([7, 4])
-    expect(dateOf(defaultDay(new Date(2026, 11, 10)))).toEqual([10, 15])
+    expect(dateOf(defaultDay(new Date(2026, 11, 10)))).toEqual([3, 15])
     expect(dateOf(defaultDay(new Date(2026, 0, 10)))).toEqual([3, 15])
   })
 
