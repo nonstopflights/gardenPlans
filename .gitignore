@@ -6,3 +6,8 @@ __pycache__/
 # Photo files from the Garden Planner import (scripts/import/); ~10 MB, partly third-party catalog images
 media/
 scan/original/
+
+# Gaussian splats of the scan: generated (scripts/scan/splat.py) or exported, tens of MB
+scan/*.splat
+scan/*.ksplat
+scan/*.ply

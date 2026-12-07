@@ -34,6 +34,9 @@ function shows(o: THREE.Object3D, sky: THREE.Object3D): o is THREE.Mesh {
   if (!(o instanceof THREE.Mesh) || o === sky) return false
   let p: THREE.Object3D | null = o
   for (; p; p = p.parent) if (!p.visible) return false
+  // The splat layer marks the hidden scan mesh to trace and its shadow overlay to skip.
+  if (o.userData.trace === false) return false
+  if (o.userData.trace === true) return true
   const m = o.material as THREE.Material
   if (Array.isArray(o.material) || m instanceof THREE.ShaderMaterial) return false
   if (!m.colorWrite || (m.transparent && m.opacity === 0)) return false

@@ -18,6 +18,7 @@ import { N8AOPostPass } from 'n8ao'
 import { makeModel } from '../sun/shadow'
 import { localToUtcMs, solarPosition } from '../sun/solar'
 import { createPathTrace, type PathTrace } from './pathtrace'
+import { ghostScanMesh, loadSplat, type SplatLayer } from './splat'
 
 const RAD = Math.PI / 180
 /** The bed frame's u axis bearing is 133°; the scan is turned 43° to match. */
@@ -68,6 +69,8 @@ export interface WalkData {
   terrain: TerrainFile
   /** URL of the scan (glTF JSON); its textures are fetched relative to it. */
   sceneUrl: string
+  /** A Gaussian splat of the garden in scan coordinates (.splat/.ksplat/.ply); shown in place of the scan mesh. */
+  splatUrl?: string
 }
 
 export type ViewName = 'overview' | 'house' | 'shed' | 'walk'
@@ -132,6 +135,12 @@ const DUSK_HAZE = new THREE.Color('#d9b394')
 const NIGHT_HAZE = new THREE.Color('#2b3442')
 const DAY_FILL = new THREE.Color('#eef4ff')
 const DUSK_FILL = new THREE.Color('#ffd9b8')
+// The splat's baked daylight, scaled to the hour: full at noon, warm and dim low, blue at night.
+const SPLAT_DAY = new THREE.Color(1.25, 1.25, 1.25)
+const SPLAT_DUSK = new THREE.Color(0.85, 0.62, 0.45)
+const SPLAT_NIGHT = new THREE.Color(0.12, 0.15, 0.24)
+/** How dark the live sun's shadows lie over the splat (which already has the day's soft shade baked in). */
+const SPLAT_SHADOW = 0.45
 
 const uv2en =(u: number, v: number): [number, number] => [u * UE[0] + v * VE[0], u * UE[1] + v * VE[1]]
 const W3 = (E: number, N: number, y: number) => new THREE.Vector3(E, y, -N)
@@ -485,6 +494,27 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
   const scanGroup = new THREE.Group()
   scanGroup.rotation.y = -PHI * RAD
   scene.add(scanGroup)
+  const scanMeshes: THREE.Mesh[] = []
+  let splat: SplatLayer | null = null
+  let splatReady = false
+  // Once both the mesh and the splat are in, the splat takes over the look and the mesh goes unseen.
+  const swapToSplat = () => {
+    if (!splat || !splatReady || !scanMeshes.length || disposed) return
+    for (const o of scanMeshes) o.parent!.add(ghostScanMesh(o, SPLAT_SHADOW))
+    splat.object.visible = true
+  }
+  if (data.splatUrl) {
+    splat = loadSplat(data.splatUrl, -PHI * RAD, {
+      ready: () => {
+        splatReady = true
+        swapToSplat()
+      },
+      // The scan mesh stays as it is; the walkthrough works without the splat.
+      error: e => console.warn('splat: failed to load, keeping the scan mesh', e),
+    })
+    splat.object.visible = false
+    scene.add(splat.object)
+  }
   new GLTFLoader().load(
     data.sceneUrl,
     gltf => {
@@ -502,8 +532,10 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
         o.castShadow = true
         o.receiveShadow = true
         pickables.push(o)
+        scanMeshes.push(o)
       })
       scanGroup.add(gltf.scene)
+      swapToSplat()
       setView('overview', true)
       opts.onLoaded?.()
     },
@@ -658,6 +690,7 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
     const night = Math.min(1, Math.max(0, -altDeg / 8))
     fogColor.lerpColors(DUSK_HAZE, DAY_HAZE, k).lerp(NIGHT_HAZE, night)
     hemi.color.lerpColors(DUSK_FILL, DAY_FILL, k)
+    splat?.tint.lerpColors(SPLAT_DUSK, SPLAT_DAY, k).lerp(SPLAT_NIGHT, night)
   }
   // ---------- path-traced still ----------
   let tracer: PathTrace | null = null
@@ -794,7 +827,10 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
         }
         stillShown = n
       }
-    } else composer.render(dt)
+    } else {
+      splat?.update()
+      composer.render(dt)
+    }
     raf = requestAnimationFrame(frame)
   }
 
@@ -848,6 +884,8 @@ export function createWalk(canvas: HTMLCanvasElement, data: WalkData, opts: Walk
       for (const b of beds) b.tag?.remove()
       composer.dispose()
       tracer?.dispose()
+      if (splat) scene.remove(splat.object)
+      splat?.dispose()
       disposeTree(scene)
       sun.dispose()
       renderer.renderLists.dispose()

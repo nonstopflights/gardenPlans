@@ -229,6 +229,12 @@ export function createApp(env: ServerEnv, fetchFn: typeof fetch = fetch, opts: A
     if (!existsSync(file)) return notFound(c)
     return serveStatic({ path: file })(c, next)
   })
+  // The optional Gaussian splat of the garden (scripts/scan/splat.py or a photo-trained export), beside scene.json.
+  app.on(['GET', 'HEAD'], '/data/:splat{scan\\.(?:splat|ksplat|ply)}', async (c, next) => {
+    const file = path.join(sceneDir, c.req.param('splat'))
+    if (!existsSync(file)) return notFound(c)
+    return serveStatic({ path: file })(c, next)
+  })
   // Plant photos: one plain file name (no folders, no dot-dot), image types only.
   app.get('/media/photos/:file{[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:jpe?g|png|webp|heic)}', async (c, next) => {
     if (!env.GARDEN_PHOTOS_DIR) return c.json({ error: 'Photos are not set up' }, 404)

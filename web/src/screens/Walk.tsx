@@ -46,6 +46,17 @@ import {
 const YEAR = WALK_YEAR
 const DEFAULT_LAT = 39.93198
 const DEFAULT_LON = -76.28046
+/** The garden splat, if any, best first: a compressed or photo-trained one (scripts/scan/align_splat.py)
+ *  before the mesh-made test (scripts/scan/splat.py). The server 404s the ones that are missing. */
+const SPLAT_URLS = ['/data/scan.ksplat', '/data/scan.ply', '/data/scan.splat']
+
+async function findSplat(): Promise<string | undefined> {
+  for (const url of SPLAT_URLS) {
+    const ok = await fetch(url, { method: 'HEAD' }).then(r => r.ok, () => false)
+    if (ok) return url
+  }
+  return undefined
+}
 
 async function getJSON<T>(url: string): Promise<T> {
   const res = await fetch(url)
@@ -90,14 +101,17 @@ export function Walk() {
   useEffect(() => {
     let live = true
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    Promise.all([getJSON<unknown>('/data/dsm.json'), getJSON<TerrainFile>('/data/terrain.json')]).then(
-      ([dsm, terrain]) => {
+    // ?splat=off shows the plain scan mesh, for comparison.
+    const wantSplat = new URLSearchParams(window.location.search).get('splat') !== 'off'
+    const splatUrl = wantSplat ? findSplat() : Promise.resolve(undefined)
+    Promise.all([getJSON<unknown>('/data/dsm.json'), getJSON<TerrainFile>('/data/terrain.json'), splatUrl]).then(
+      ([dsm, terrain, splatUrl]) => {
         if (!live || !canvasRef.current) return
         let walk: WalkScene
         try {
           walk = createWalk(
             canvasRef.current,
-            { dsm, terrain, sceneUrl: '/data/scene.json' },
+            { dsm, terrain, sceneUrl: '/data/scene.json', splatUrl },
             {
               onBedClick: id => navigate(`/?bed=${encodeURIComponent(id)}`),
               labels: labelsRef.current ?? undefined,

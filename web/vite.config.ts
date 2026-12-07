@@ -3,7 +3,8 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath } from 'node:url'
 
-const server = 'http://localhost:8787'
+// GARDEN_API_ORIGIN points a second dev Vite at a second API server, beside the pm2 pair.
+const server = process.env.GARDEN_API_ORIGIN || 'http://localhost:8787'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
