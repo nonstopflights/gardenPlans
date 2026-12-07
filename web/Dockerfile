@@ -23,7 +23,8 @@ FROM node:22-alpine
 ENV NODE_ENV=production \
     PORT=8787 \
     GARDEN_DATA_DIR=/app/data \
-    GARDEN_SCENE_PATH=/app/scan/scene.json
+    GARDEN_SCENE_PATH=/app/scan/scene.json \
+    GARDEN_PHOTOS_DIR=/app/media/photos
 WORKDIR /app/web
 COPY --from=deps /app/web/node_modules ./node_modules
 COPY --from=build /repo/web/package.json ./

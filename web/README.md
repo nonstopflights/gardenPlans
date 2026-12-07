@@ -27,7 +27,7 @@ The token never reaches the browser.
 | `PORT` | `8787` | Where the server listens. |
 | `GARDEN_DATA_DIR` | `../data` | The repo's `data/` folder. |
 | `GARDEN_SCENE_PATH` | `../scan/scene.json` | The scan. Its textures (`baseColor_*.webp`) must be in the same folder. |
-| `GARDEN_PHOTOS_DIR` | `../media/photos` | Plant photos shown on Plants and Season. Served only to a signed-in session. |
+| `GARDEN_PHOTOS_DIR` | `../media/photos` | Plant photos shown on Plants and Season. Served only to a signed-in session. The photos are not in git; in Docker the image expects them mounted at `/app/media/photos` (`-v /path/to/media/photos:/app/media/photos:ro`). |
 
 Relative paths are resolved from the folder you start the server in, which is `web/` for the npm scripts.
 
