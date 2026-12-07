@@ -168,7 +168,7 @@ describe('autosave', () => {
     await store.load()
     store.editPlanting(crop('A4', ''))
     await vi.advanceTimersByTimeAsync(700)
-    expect(store.getState().status).toEqual({ kind: 'invalid', message: 'A4 summer: give a crop or mark it resting' })
+    expect(store.getState().status).toEqual({ kind: 'invalid', message: 'A4 summer: give a crop or mark it empty this season' })
     expect(api.savePlanting).not.toHaveBeenCalled()
     expect(api.savePlants).not.toHaveBeenCalled()
   })

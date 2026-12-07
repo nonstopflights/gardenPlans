@@ -4,10 +4,12 @@ import { useGarden, useGardenStore } from '../store/useGarden'
 import { DemoDirector, START_DEMO } from '../demo/DemoDirector'
 import { SaveStatusPill } from './SaveStatus'
 import { SproutMark } from './SignIn'
+import { useInboxCount } from '../screens/Inbox'
 
 export const OFFLINE_BANNER = "Can't reach the garden server — showing the saved files"
 
 const SCREENS: { to: string; name: string; icon: ReactNode }[] = [
+  { to: '/inbox', name: 'Inbox', icon: <InboxIcon /> },
   { to: '/', name: 'Plan and sun', icon: <SunIcon /> },
   { to: '/season', name: 'Season', icon: <GridIcon /> },
   { to: '/plants', name: 'Plants', icon: <LeafIcon /> },
@@ -37,6 +39,7 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
   const status = useGarden(s => s.status)
   const online = useGarden(s => s.online)
   const location = useLocation()
+  const inboxCount = useInboxCount()
   const title = SCREENS.find(s => s.to === location.pathname)?.name ?? 'Garden'
 
   useEffect(() => {
@@ -72,11 +75,23 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
         </Link>
         <nav aria-label="Screens" className="tabs">
           {SCREENS.map(s => (
-            <NavLink key={s.to} to={s.to} end className="tab" aria-label={s.name}>
+            <NavLink
+              key={s.to}
+              to={s.to}
+              end
+              className="tab"
+              aria-label={s.to === '/inbox' && inboxCount > 0 ? `${s.name}, ${inboxCount} to check` : s.name}
+            >
               <span className="tab-icon" aria-hidden="true">
                 {s.icon}
+                {s.to === '/inbox' && inboxCount > 0 && <span className="tab-badge">{inboxCount}</span>}
               </span>
               <span className="tab-label">{s.name}</span>
+              {s.to === '/inbox' && inboxCount > 0 && (
+                <span className="tab-count" aria-hidden="true">
+                  {inboxCount}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -170,6 +185,15 @@ function Icon({ children }: { children: ReactNode }) {
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       {children}
     </svg>
+  )
+}
+
+function InboxIcon() {
+  return (
+    <Icon>
+      <path d="M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5Z" />
+      <path d="M4 13h4.5l1 2h5l1-2H20" />
+    </Icon>
   )
 }
 

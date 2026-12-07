@@ -97,6 +97,28 @@ export interface Tray {
   notes?: string
 }
 
+/** One photo in data/photos.json; the image file sits in media/photos/. */
+export interface Photo {
+  id: string
+  file: string
+  /** YYYY-MM-DD. */
+  takenOn: string
+  /** Seed library id the photo shows. */
+  seed?: string
+  source?: string
+}
+
+/** One entry in data/journal.json. */
+export interface JournalEntry {
+  id: string
+  /** YYYY-MM-DD. */
+  date: string
+  plant?: string
+  seed?: string
+  bed?: string
+  text: string
+}
+
 export interface StaticData {
   site: Site
   beds: Bed[]
@@ -114,4 +136,8 @@ export interface StaticData {
   sunNeeds: Record<string, { min: number; max?: number }>
   /** cropshade.json: month → shaded bed → casting bed → hours lost. Empty when the manifest has none. */
   cropShade: Record<string, Record<string, Record<string, number>>>
+  /** data/photos.json; empty or missing when the manifest has none. */
+  photos?: Photo[]
+  /** data/journal.json; empty or missing when the manifest has none. */
+  journal?: JournalEntry[]
 }

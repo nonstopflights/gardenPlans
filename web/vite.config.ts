@@ -13,6 +13,7 @@ export default defineConfig({
       '/api': server,
       '/auth': server,
       '/data': server,
+      '/media': server,
     },
   },
 })

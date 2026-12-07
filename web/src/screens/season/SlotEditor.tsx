@@ -19,7 +19,7 @@ function commitOnEnter(e: KeyboardEvent<HTMLInputElement>) {
 }
 
 /**
- * One season cell: crop text, Resting and a note. Text commits on blur or Enter, so a typed
+ * One season cell: crop text, “Empty this season” and a note. Text commits on blur or Enter, so a typed
  * word is one edit (and one undo step), not one per keystroke.
  */
 export function SlotEditor(props: {
@@ -38,7 +38,7 @@ export function SlotEditor(props: {
   const [seen, setSeen] = useState(slot)
   const [cropDraft, setCropDraft] = useState(crop)
   const [noteDraft, setNoteDraft] = useState(note)
-  // The crop a resting cell goes back to when Resting is unticked.
+  // The crop a resting cell goes back to when “Empty this season” is unticked.
   const lastCrop = useRef(crop)
   if (seen !== slot) {
     setSeen(slot)
@@ -80,7 +80,7 @@ export function SlotEditor(props: {
         className="input slot-crop"
         type="text"
         aria-label={`${name} crop`}
-        placeholder={resting ? 'Resting' : 'Crop'}
+        placeholder={resting ? 'Empty this season' : 'Crop'}
         value={resting ? '' : cropDraft}
         disabled={disabled || resting}
         aria-invalid={invalid ? 'true' : undefined}
@@ -91,19 +91,19 @@ export function SlotEditor(props: {
       />
       {invalid && (
         <p id={errorId} className="field-error">
-          Give a crop or mark it resting
+          Give a crop or tick “Empty this season”
         </p>
       )}
       <div className="slot-row">
         <label className="check">
           <input
             type="checkbox"
-            aria-label={`${name} resting`}
+            aria-label={`${name} empty this season`}
             checked={resting}
             disabled={disabled}
             onChange={e => toggleResting(e.target.checked)}
           />
-          <span aria-hidden="true">Resting</span>
+          <span aria-hidden="true">Empty this season</span>
         </label>
         <input
           className="input slot-note"

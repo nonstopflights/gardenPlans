@@ -363,7 +363,7 @@ function BedSheet(props: {
               {SEASONS.map(s => (
                 <div key={s.label} className="pr">
                   <span className="muted">{s.label}</span>
-                  <span>{itemsLine(focus.items(bed, s.month), 4, 'Resting')}</span>
+                  <span>{itemsLine(focus.items(bed, s.month), 4, 'Empty')}</span>
                 </div>
               ))}
             </div>

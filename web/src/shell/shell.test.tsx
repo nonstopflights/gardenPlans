@@ -106,7 +106,7 @@ describe('SaveStatusPill', () => {
   const cases: [SaveStatus, string][] = [
     [{ kind: 'saved' }, 'Saved'],
     [{ kind: 'saving' }, 'Saving…'],
-    [{ kind: 'invalid', message: 'A4 summer: give a crop or mark it resting' }, 'Not saved: A4 summer: give a crop or mark it resting'],
+    [{ kind: 'invalid', message: 'A4 summer: give a crop or mark it empty this season' }, 'Not saved: A4 summer: give a crop or mark it empty this season'],
     [{ kind: 'offline' }, 'Offline (retrying)'],
     [{ kind: 'signed-out' }, 'Signed out'],
   ]

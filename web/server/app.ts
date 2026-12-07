@@ -28,6 +28,8 @@ export interface ServerEnv {
   GARDEN_DATA_DIR: string
   /** Absolute path of scan/scene.json. */
   GARDEN_SCENE_PATH: string
+  /** Absolute path of media/photos (plant photos, gitignored). Optional: without it photos 404. */
+  GARDEN_PHOTOS_DIR?: string
   /** Absolute path of the built SPA (web/dist). */
   distDir: string
   /** Optional: turns on reading seed packet photos. Sent only to the Claude API. */
@@ -132,6 +134,7 @@ export function createApp(env: ServerEnv, fetchFn: typeof fetch = fetch, opts: A
   }
   app.use('/api/*', requireSession)
   app.use('/data/*', requireSession)
+  app.use('/media/*', requireSession)
 
   app.all('/api/rpc/:name', async c => {
     const name = c.req.param('name')
@@ -220,6 +223,14 @@ export function createApp(env: ServerEnv, fetchFn: typeof fetch = fetch, opts: A
     if (!existsSync(file)) return notFound(c)
     return serveStatic({ path: file })(c, next)
   })
+  // Plant photos: one plain file name (no folders, no dot-dot), image types only.
+  app.get('/media/photos/:file{[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:jpe?g|png|webp|heic)}', async (c, next) => {
+    if (!env.GARDEN_PHOTOS_DIR) return c.json({ error: 'Photos are not set up' }, 404)
+    const file = path.join(env.GARDEN_PHOTOS_DIR, c.req.param('file'))
+    c.header('Cache-Control', 'private, max-age=86400')
+    return serveStatic({ path: file })(c, next)
+  })
+  app.get('/media/*', c => c.json({ error: 'Not found' }, 404))
   app.get('/data/*', serveStatic({ root: env.GARDEN_DATA_DIR, rewriteRequestPath: p => p.replace(/^\/data/, '') }))
   app.all('/data/*', notFound)
 

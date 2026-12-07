@@ -7,11 +7,35 @@ import { useCanEdit } from '../shell/Shell'
 import { ramp } from '../sun/ramp'
 import { formatHours } from './plan/month'
 import { SlotEditor } from './season/SlotEditor'
+import { PhotoThumb } from '../photos/PlantPhoto'
+import { seedsInText } from '../photos/photos'
+import type { Seed } from '../data/types'
 
 const TITLE: Record<SeasonName, string> = { spring: 'Spring', summer: 'Summer', fall: 'Fall' }
 
 function withSlot(plan: Planting, bed: string, season: SeasonName, slot: Slot): Planting {
   return { ...plan, beds: plan.beds.map(b => (b.id === bed ? { ...b, [season]: slot } : b)) }
+}
+
+/**
+ * The seeds each season's crop text names. A slot that names none ("Tomatoes until frost")
+ * carries on the previous season's crops for that bed; an empty bed shows nothing.
+ */
+function cropsBySeason(plan: Planting['beds'][number] | undefined, seeds: readonly Seed[]) {
+  const out = {} as Record<SeasonName, Seed[]>
+  let last: Seed[] = []
+  for (const season of SEASONS) {
+    const slot = plan?.[season]
+    if (!slot || 'resting' in slot) {
+      out[season] = []
+      last = []
+      continue
+    }
+    const found = seedsInText(slot.crop, seeds)
+    out[season] = found.length > 0 ? found : last
+    last = out[season]
+  }
+  return out
 }
 
 /** The 2027 plan as bed by spring, summer and fall. Focus comes from ?bed=&season=. */
@@ -40,7 +64,7 @@ export function Season() {
     <section className="card pad season" aria-label="Season plan">
       <div className="card-head">
         <h2>{PLAN_YEAR} plan</h2>
-        <p className="muted small">Changes save on their own. Mark a bed Resting to leave it empty.</p>
+        <p className="muted small">Changes save on their own. Tick “Empty this season” to leave a bed unplanted. Hover or tap a photo for details.</p>
       </div>
       <table className="season-table">
         <caption className="visually-hidden">Season plan {PLAN_YEAR}</caption>
@@ -58,6 +82,7 @@ export function Season() {
           {data.beds.map(bed => {
             const plan = planting.beds.find(b => b.id === bed.id)
             const june = data.monthly[bed.id]?.['6'] ?? 0
+            const crops = cropsBySeason(plan, data.seeds)
             return (
               <tr key={bed.id} className={bed.id === focusBed ? 'current' : undefined}>
                 <th scope="row">
@@ -70,6 +95,13 @@ export function Season() {
                 </th>
                 {SEASONS.map(season => (
                   <td key={season} data-season={TITLE[season]}>
+                    {crops[season].length > 0 && (
+                      <div className="slot-thumbs">
+                        {crops[season].slice(0, 4).map(seed => (
+                          <PhotoThumb key={seed.id} seed={seed} title={seed.variety ? `${seed.name} ${seed.variety}` : seed.name} size={36} shape="square" />
+                        ))}
+                      </div>
+                    )}
                     <SlotEditor
                       bed={bed.id}
                       season={season}

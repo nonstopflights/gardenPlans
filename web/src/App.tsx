@@ -8,6 +8,7 @@ import { createAuth } from './shell/auth'
 import { PlanSun } from './screens/PlanSun'
 import { Season } from './screens/Season'
 import { Plants } from './screens/Plants'
+import { Inbox } from './screens/Inbox'
 import { Trays } from './screens/Trays'
 import { Seeds } from './screens/Seeds'
 
@@ -104,6 +105,7 @@ function Routed({ store, fetchFn }: Required<AppProps>) {
       <Route path="/signin" element={<SignIn auth={auth} onSignedIn={signedIn} />} />
       <Route element={state === 'in' ? <Shell onSignOut={signOut} /> : <Loading />}>
         <Route index element={<PlanSun />} />
+        <Route path="inbox" element={<Inbox />} />
         <Route path="season" element={<Season />} />
         <Route path="plants" element={<Plants />} />
         <Route path="seeds" element={<Seeds />} />

@@ -89,8 +89,8 @@ describe('validatePlanting', () => {
   })
 
   it('rejects a blank crop that is not resting', () => {
-    expect(validatePlanting(planWith('A4', 'summer', { crop: '  ' }), beds)).toContain('A4 summer: give a crop or mark it resting')
-    expect(validatePlanting(planWith('A4', 'summer', { crop: '' }), beds)).toEqual(['A4 summer: give a crop or mark it resting'])
+    expect(validatePlanting(planWith('A4', 'summer', { crop: '  ' }), beds)).toContain('A4 summer: give a crop or mark it empty this season')
+    expect(validatePlanting(planWith('A4', 'summer', { crop: '' }), beds)).toEqual(['A4 summer: give a crop or mark it empty this season'])
   })
 
   it('allows a resting slot with no crop', () => {
@@ -117,8 +117,8 @@ describe('validatePlanting', () => {
     const plan = planWithout('B6')
     plan.beds = plan.beds.map(b => (b.id === 'A2' ? { ...b, fall: { crop: '' }, spring: { crop: ' ' } } : b))
     expect(validatePlanting(plan, beds)).toEqual([
-      'A2 spring: give a crop or mark it resting',
-      'A2 fall: give a crop or mark it resting',
+      'A2 spring: give a crop or mark it empty this season',
+      'A2 fall: give a crop or mark it empty this season',
       'No season plan for B6',
     ])
   })

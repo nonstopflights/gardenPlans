@@ -28,6 +28,7 @@ const env: ServerEnv = {
   GARDEN_SESSION_SECRET: process.env.GARDEN_SESSION_SECRET!,
   GARDEN_DATA_DIR: path.resolve(process.env.GARDEN_DATA_DIR || '../data'),
   GARDEN_SCENE_PATH: path.resolve(process.env.GARDEN_SCENE_PATH || '../scan/scene.json'),
+  GARDEN_PHOTOS_DIR: path.resolve(process.env.GARDEN_PHOTOS_DIR || '../media/photos'),
   distDir: path.resolve(here, '../dist'),
   ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || undefined,
 }

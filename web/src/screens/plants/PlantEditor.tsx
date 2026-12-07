@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { SEASONS, type Height, type Plant, type Season } from '../../data/types'
 import { plantLabel } from '../plan/plantLabel'
+import { PlantPhotoHeader } from '../../photos/PlantPhoto'
 
 const HEIGHTS: Height[] = ['tall', 'medium', 'short']
 
@@ -145,6 +146,7 @@ export function PlantEditor(props: {
       <div className="card-head">
         <h2>{isNew ? 'New plant' : label.trim() === '' ? 'Unnamed plant' : label}</h2>
       </div>
+      {!isNew && <PlantPhotoHeader plant={plant} title={label.trim() || plant.id} />}
       <div className="plant-form">
         <TextField label="Name" value={plant.name} disabled={disabled} errors={nameErrors} onCommit={name => set({ name })} />
         <TextField label="Variety" value={plant.variety} disabled={disabled} onCommit={variety => set({ variety })} />

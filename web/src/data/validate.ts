@@ -48,7 +48,7 @@ export function validatePlanting(plan: Planting, bedIds: string[]): string[] {
     if (planned.has(bed.id)) found.push(`The season plan lists ${bed.id} twice`)
     planned.add(bed.id)
     for (const season of SEASONS) {
-      if (slotIsEmpty(bed[season])) found.push(`${bed.id} ${season}: give a crop or mark it resting`)
+      if (slotIsEmpty(bed[season])) found.push(`${bed.id} ${season}: give a crop or mark it empty this season`)
     }
   }
   for (const id of bedIds) {

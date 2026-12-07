@@ -6,6 +6,8 @@ import { useCanEdit } from '../shell/Shell'
 import { plantLabel } from './plan/plantLabel'
 import { ConfirmDelete, PlantEditor } from './plants/PlantEditor'
 import { slugId } from './plants/plantId'
+import { PhotoThumb, StageChip } from '../photos/PlantPhoto'
+import { seedForPlant, stageOf } from '../photos/photos'
 
 const cap = (s: string) => (s === '' ? s : s[0]!.toUpperCase() + s.slice(1))
 
@@ -14,6 +16,7 @@ export function Plants() {
   const store = useGardenStore()
   const data = useGarden(s => s.static)
   const plants = useGarden(s => s.plants)
+  const trays = useGarden(s => s.trays)
   const canEdit = useCanEdit()
   const [query, setQuery] = useState('')
   const [bed, setBed] = useState('')
@@ -140,12 +143,18 @@ export function Plants() {
                 Height
               </th>
               <th scope="col">Seeds</th>
+              <th scope="col">Stage</th>
             </tr>
           </thead>
           <tbody>
             {shown.map(({ plant, index }) => (
               <tr key={index} className={index === selected ? 'current' : undefined}>
-                <th scope="row">
+                <th scope="row" className="plant-cell">
+                  <PhotoThumb
+                    seed={seedForPlant(plant, data.seeds)}
+                    plant={{ ...plant, seed: plant.seed ?? seedForPlant(plant, data.seeds)?.id }}
+                    title={plantLabel(plant) || plant.id}
+                  />
                   <button
                     type="button"
                     className="row-button"
@@ -166,6 +175,9 @@ export function Plants() {
                 <td className="opt num">{plant.tray ?? ''}</td>
                 <td className="opt">{plant.height ? cap(plant.height) : ''}</td>
                 <td>{plant.seedsReady ? 'Ready' : <span className="muted">Not yet</span>}</td>
+                <td>
+                  <StageChip {...stageOf(plant.seed ?? seedForPlant(plant, data.seeds)?.id, trays)} />
+                </td>
               </tr>
             ))}
           </tbody>
