@@ -1,0 +1,290 @@
+{
+  "about": "Phase 0 sample updates for the voice log parser (docs/voice-log-spec.md). Draft: Adam rewords any line that does not sound like him. Pass = at least 17 of 20 match on plant_id and kind for every expected event, and every inbox case lands in the inbox. 'today' is the capture date given to the parser; events without on_date are dated 'today'.",
+  "pass_at": 17,
+  "samples": [
+    {
+      "id": 1,
+      "today": "2027-02-26",
+      "text": "started the shishito and the jalapeños in the starter tray today",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "sown",
+          "plant_id": "pepper-shishito"
+        },
+        {
+          "kind": "sown",
+          "plant_id": "pepper-early-jalapeno"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "today": "2027-03-06",
+      "text": "the jalapeños are up",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "up",
+          "plant_id": "pepper-early-jalapeno"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "today": "2027-03-08",
+      "text": "bee keen yo peppers finally sprouted",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "up",
+          "plant_id": "pepper-biquinho-yellow"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "today": "2027-03-10",
+      "text": "seeded the buttercrunch and the mesclun",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "sown",
+          "plant_id": "lettuce-buttercrunch"
+        },
+        {
+          "kind": "sown",
+          "plant_id": "lettuce-mesclun"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "today": "2027-03-20",
+      "text": "lettuce is up",
+      "outcome": "inbox",
+      "events": [],
+      "why": "matches two lettuces"
+    },
+    {
+      "id": 6,
+      "today": "2027-04-02",
+      "text": "moved the buttercrunch and mesclun out to A2",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "transplanted",
+          "plant_id": "lettuce-buttercrunch",
+          "bed": "A2"
+        },
+        {
+          "kind": "transplanted",
+          "plant_id": "lettuce-mesclun",
+          "bed": "A2"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "today": "2027-04-05",
+      "text": "broccolini went into B six yesterday, six plants",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "transplanted",
+          "plant_id": "broccolini-aspabroc",
+          "bed": "B6",
+          "quantity": 6,
+          "on_date": "2027-04-04"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "today": "2027-05-10",
+      "text": "planted three cherry key purple in A2, the Buratino didn't make it",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "transplanted",
+          "plant_id": "tomato-cherokee-purple",
+          "bed": "A2",
+          "quantity": 3
+        },
+        {
+          "kind": "lost",
+          "plant_id": "tomato-buratino"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "today": "2027-05-10",
+      "text": "costa lotto's in too, two of them",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "transplanted",
+          "plant_id": "tomato-costoluto-genovese",
+          "bed": "A2",
+          "quantity": 2
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "today": "2027-05-12",
+      "text": "mushroom basket and the yellow pears are in B2",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "transplanted",
+          "plant_id": "tomato-mushroom-basket",
+          "bed": "B2"
+        },
+        {
+          "kind": "transplanted",
+          "plant_id": "tomato-yellow-pear",
+          "bed": "B2"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "today": "2027-05-15",
+      "text": "all the peppers in B3 are in the ground",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "transplanted",
+          "plant_id": "pepper-shishito",
+          "bed": "B3"
+        },
+        {
+          "kind": "transplanted",
+          "plant_id": "pepper-early-jalapeno",
+          "bed": "B3"
+        },
+        {
+          "kind": "transplanted",
+          "plant_id": "pepper-biquinho-yellow",
+          "bed": "B3"
+        },
+        {
+          "kind": "transplanted",
+          "plant_id": "pepper-big-thai",
+          "bed": "B3"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "today": "2027-05-16",
+      "text": "poblanos and the pasillas went in B4",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "transplanted",
+          "plant_id": "pepper-ancho-poblano",
+          "bed": "B4"
+        },
+        {
+          "kind": "transplanted",
+          "plant_id": "pepper-pasilla-bajio",
+          "bed": "B4"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "today": "2027-05-20",
+      "text": "planted zucchini in A5",
+      "outcome": "inbox",
+      "events": [],
+      "why": "new plant? zucchini is not in the plant list"
+    },
+    {
+      "id": 14,
+      "today": "2027-05-22",
+      "text": "tomatillos are in, A1",
+      "outcome": "inbox",
+      "events": [],
+      "why": "new plant? tomatillo is not in the plant list"
+    },
+    {
+      "id": 15,
+      "today": "2027-05-28",
+      "text": "pulled the broccolini, it bolted",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "lost",
+          "plant_id": "broccolini-aspabroc",
+          "note": "bolted"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "today": "2027-06-03",
+      "text": "the peppers look kind of yellow",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "note",
+          "plant_id": null
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "today": "2027-06-10",
+      "text": "aphids on the kale",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "note",
+          "plant_id": "kale-premier-blend"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "today": "2027-07-18",
+      "text": "first two Cherokee Purples today",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "harvested",
+          "plant_id": "tomato-cherokee-purple",
+          "quantity": 2
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "today": "2027-07-25",
+      "text": "got about a pound of shishitos",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "harvested",
+          "plant_id": "pepper-shishito",
+          "amount": "1 lb"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "today": "2027-08-02",
+      "text": "uh, watered everything, it's been dry",
+      "outcome": "saved",
+      "events": [
+        {
+          "kind": "note",
+          "plant_id": null
+        }
+      ]
+    }
+  ]
+}
