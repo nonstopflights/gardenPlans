@@ -63,7 +63,13 @@ const ALLOWED_RPC: Record<string, 'GET' | 'POST'> = {
   save_seeds: 'POST',
 }
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
+// Secure only when the browser reached us over HTTPS (directly or via a TLS proxy).
+// Browsers drop Secure cookies on plain http, which broke sign-in at http://<LAN IP>.
+function overHttps(c: Context): boolean {
+  if (new URL(c.req.url).protocol === 'https:') return true
+  const forwarded = c.req.header('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase()
+  return forwarded === 'https'
+}
 
 function defaultClientIp(c: Context): string {
   try {
@@ -112,7 +118,7 @@ export function createApp(env: ServerEnv, fetchFn: typeof fetch = fetch, opts: A
     setCookie(c, SESSION_COOKIE, sign(t + SESSION_SECONDS * 1000, env.GARDEN_SESSION_SECRET), {
       httpOnly: true,
       sameSite: 'Lax',
-      secure: !LOCAL_HOSTS.has(new URL(c.req.url).hostname),
+      secure: overHttps(c),
       path: '/',
       maxAge: SESSION_SECONDS,
     })

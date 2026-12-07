@@ -112,11 +112,33 @@ describe('sign-in', () => {
     expect(verify(decodeURIComponent(token), SECRET, Date.now())).toBe(true)
   })
 
-  it('marks the cookie Secure away from localhost', async () => {
+  it('marks the cookie Secure over https', async () => {
     const app = createApp(env, fakeUpstream())
     const { res } = await send(app, 'https://garden.example.net/auth/login', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passphrase: PASS }),
+    })
+    expect(res.headers.get('set-cookie')).toContain('Secure')
+  })
+
+  // A Secure cookie is dropped over plain http, so sign-in on the LAN would never stick.
+  it('leaves the cookie non-Secure over plain http on the LAN', async () => {
+    const app = createApp(env, fakeUpstream())
+    const { res } = await send(app, 'http://192.168.4.50:8787/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passphrase: PASS }),
+    })
+    expect(res.status).toBe(204)
+    expect(res.headers.get('set-cookie')).not.toContain('Secure')
+  })
+
+  it('marks the cookie Secure behind a TLS proxy', async () => {
+    const app = createApp(env, fakeUpstream())
+    const { res } = await send(app, 'http://192.168.4.50:8787/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-proto': 'https' },
       body: JSON.stringify({ passphrase: PASS }),
     })
     expect(res.headers.get('set-cookie')).toContain('Secure')

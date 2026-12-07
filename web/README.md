@@ -90,6 +90,6 @@ pm2 save                     # keep it in the list pm2 restores at login (after 
 
 After pulling changes, run `npm run build` and `pm2 restart garden-web`. For development, `pm2 start ecosystem.config.cjs --only garden-api,garden-vite`. Don't run `garden-web` and `garden-api` together: both use :8787.
 
-When the server isn't on localhost, the session cookie is marked `Secure`, so serve the app over HTTPS, for example behind a reverse proxy that terminates TLS.
+The session cookie is marked `Secure` only when the request came over HTTPS (directly, or through a proxy that sends `X-Forwarded-Proto: https`), so signing in works both at `http://<LAN IP>:8787` and behind a TLS proxy.
 
 **Still open:** where this is hosted and under which domain. Nothing in the app assumes either.
