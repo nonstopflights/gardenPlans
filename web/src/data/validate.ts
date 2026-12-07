@@ -1,7 +1,6 @@
 import { CELL_STATES, SEASONS, type Plant, type Planting, type Seed, type Slot, type Tray } from './types'
 
-// Ported from GardenValidator (app/Sources/GardenKit/GardenRepository.swift). Messages and
-// their order must match: plants in order, then the plan's beds, then beds with no plan.
+// Message order: plants in order, then the plan's beds, then beds with no plan.
 
 /** True for undefined, empty or whitespace-only text. */
 export function isBlank(s: string | undefined): boolean {

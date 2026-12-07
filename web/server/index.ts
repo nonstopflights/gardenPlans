@@ -10,7 +10,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 try {
   process.loadEnvFile(path.resolve(here, '../.env.local'))
 } catch {
-  // No .env.local: rely on the environment, as in Docker.
+  // No .env.local: rely on the environment (pm2 or the shell).
 }
 
 const required = ['GARDEN_API_TOKEN', 'GARDEN_WEB_PASSWORD', 'GARDEN_SESSION_SECRET'] as const

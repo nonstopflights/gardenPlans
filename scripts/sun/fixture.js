@@ -1,5 +1,5 @@
-// Dumps reference values from site/sun.js so other ports (the Swift SunEngine) can be
-// checked against it. Usage: node scripts/sun/fixture.js > app/Tests/GardenKitTests/Fixtures/sun.json
+// Dumps reference values from site/sun.js so the web app's typed sun engine can be
+// checked against it. Usage: node scripts/sun/fixture.js > web/src/sun/sun.fixture.json
 const S = require('../../site/sun.js');
 const lat = 39.93198, lon = -76.28046;
 

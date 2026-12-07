@@ -25,7 +25,7 @@ Today one plant lives in five places: the seed library, the plant list, seed tra
 
 **Decided**
 
-- Web app only, in `web/` of the gardenPlans repo. The Mac app is out of scope.
+- Web app only, in `web/` of the gardenPlans repo. The web app is the source of truth.
 - Adam decides what to grow. The app tracks; it does not recommend crops.
 - Capture runs on iPhone and Apple Watch through a Siri Shortcut.
 - An AI API key lives on the server, never in the browser or the Shortcut.
@@ -219,8 +219,8 @@ Draft set of 20, built from the real plant list and beds. Reword any line that d
 
 **Open questions**
 
-- [ ] Where is the web app hosted, and is it reachable over HTTPS from the phone off home Wi-Fi? The Shortcut needs a public URL.
-- [ ] The Mac app reads the same PostgREST tables. New tables don't touch it, but should `garden_plants()` gain `stage` and `stageOn`, or should the web app use a separate function?
+- [ ] The web app runs on a Mac under pm2. Is it reachable over HTTPS from the phone off home Wi-Fi? The Shortcut needs a public URL.
+- [ ] Should `garden_plants()` gain `stage` and `stageOn`, or should the web app use a separate function?
 - [ ] Does Dictate Text run on the Watch itself, or hand off to the phone? Test it in Phase 1; Ask for Input is the fallback.
 - [ ] A monthly cap on AI spend, or just log usage per capture?
 

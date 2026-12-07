@@ -6,7 +6,7 @@
 
 **Architecture:** A Vite + React + TypeScript SPA talks only to its own Hono server. The server serves the SPA and the repo's `data/` folder, checks a signed session cookie, and proxies four PostgREST RPCs, adding the bearer token from the environment. Pure logic (validation, sun engine, state, undo, autosave) lives in plain TS modules with unit tests; screens are thin React components over them.
 
-**Tech Stack:** Node 22, TypeScript 5.6, React 19, React Router 7, Vite 6, Hono 4 (+ `@hono/node-server`), three 0.169.0, Vitest 2 + Testing Library, Playwright 1.48, Docker.
+**Tech Stack:** Node 22, TypeScript 5.6, React 19, React Router 7, Vite 6, Hono 4 (+ `@hono/node-server`), three 0.169.0, Vitest 2 + Testing Library, Playwright 1.48, pm2.
 
 **Spec:** `docs/superpowers/specs/2026-11-12-garden-web-app-design.md`
 
@@ -261,7 +261,7 @@
 ### Task 11: End-to-end, container, docs
 
 **Files:**
-- Create: `web/e2e/mock-postgrest.ts`, `web/e2e/garden.spec.ts`, `web/playwright.config.ts`, `web/Dockerfile`, `web/README.md`
+- Create: `web/e2e/mock-postgrest.ts`, `web/e2e/garden.spec.ts`, `web/playwright.config.ts`, `web/README.md`
 - Modify: `README.md` (point to `web/`, mark `app/` paused)
 
 **Interfaces:**
@@ -269,6 +269,5 @@
 
 - [ ] **Step 1: Write the failing e2e** (server started with `GARDEN_API_URL` at the in-process mock, which stores saves in memory): sign in → Plan and sun shows 13 beds → pick July, click A4 → "Edit season" → change A4 summer to "Tomatoes" → pill reaches "Saved" and the mock received a `save_planting` whose A4 summer crop is "Tomatoes" → Plants → Add → name "Basil" → "Saved" → reload → both edits persist; then stop the mock → edit → "Offline (retrying)"; restart → "Saved". Run at 1280×800 and 390×844.
 - [ ] **Step 2:** Run `npx playwright test` → FAIL until wiring is right; fix wiring only (no feature changes).
-- [ ] **Step 3:** Dockerfile: multi-stage `node:22-alpine`, builds SPA and server, copies `data/` and `scan/scene.json`, runs `node dist-server/index.js` as non-root; `docker build -f web/Dockerfile .` from repo root succeeds.
-- [ ] **Step 4:** README: env vars, `npm run dev` (Vite + server), deploy with Docker; note that hosting/domain is still open.
-- [ ] **Step 5:** Run `npm test && npx playwright test` → all PASS. Commit `web: e2e, Dockerfile and docs`.
+- [ ] **Step 4:** README: env vars, `npm run dev` (Vite + server), run under pm2.
+- [ ] **Step 5:** Run `npm test && npx playwright test` → all PASS. Commit `web: e2e and docs`.

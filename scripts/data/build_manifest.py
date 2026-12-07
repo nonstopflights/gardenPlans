@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate every data file against its schema and write data/manifest.json.
 
-The manifest is the entry point for any client (Mac, iPhone, web): it lists each
+The manifest is the entry point for the web app: it lists each
 file with its schema, size and SHA-256, under a semantic contract version.
 
 Run from anywhere:  python3 scripts/data/build_manifest.py

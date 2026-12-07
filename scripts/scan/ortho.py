@@ -28,7 +28,7 @@ import pygltflib
 from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-# PlanScan.extent in app/Sources/GardenMac/GardenPlanView.swift, metres in the bed frame.
+# The plan underlay's extent, metres in the bed frame (same as docs/ortho_uv.png).
 MIN_U, MAX_U, MIN_V, MAX_V = -22.0, 14.0, -20.0, -4.0
 
 COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}

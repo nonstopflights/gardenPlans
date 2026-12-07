@@ -2,6 +2,8 @@
 
 A raised-bed garden in Willow Street, PA, turned into data: a LiDAR scan, a measured plan, a sun and shadow model, a planting guide, and a 3D walkthrough.
 
+**The web app in `web/` is the product and the source of truth.** It runs on a Mac under pm2. Everything else here is data it reads or the pipeline that produced that data.
+
 ## What's here
 
 | Path | What it is |
@@ -13,10 +15,9 @@ A raised-bed garden in Willow Street, PA, turned into data: a LiDAR scan, a meas
 | `data/dsm.json` | Height model around the garden at 0.5 m: oaks, back-fence trees, white pines, giant arborvitae, house, shed, greenhouse, borders. Heights are estimates you can change. |
 | `data/beds.json` | Bed centers and sizes in the bed-aligned frame (u → SE along the rows, v → NE). |
 | `data/*.json` | Computed results: sun hours by bed, time-of-day splits, crop-shading matrix, walkthrough terrain. |
-| `scan/` | The Polycam scan, cleaned and compressed: `scene.json` (glTF with embedded geometry) and seven 2048 px WebP textures. `scan/original/` (gitignored) holds the full-quality export `11_5_2026.glb` (same geometry, 4096 px JPEGs). From it, `scripts/scan/ortho.py` renders the plan underlay `docs/ortho_hi.webp` (7200 × 3200, same extent as `docs/ortho_uv.png`) and `scripts/scan/to_usdz.py` writes `scan/original/garden_scan.usdz` for RealityKit. Both are re-runnable with `uv run --with …` (see each script). |
+| `scan/` | The Polycam scan, cleaned and compressed: `scene.json` (glTF with embedded geometry) and seven 2048 px WebP textures. `scan/original/` (gitignored) holds the full-quality export `11_5_2026.glb` (same geometry, 4096 px JPEGs). From it, `scripts/scan/ortho.py` renders the plan underlay `docs/ortho_hi.webp` (7200 × 3200, same extent as `docs/ortho_uv.png`). It is re-runnable with `uv run --with …` (see the script). |
 | `scripts/` | The processing pipeline (Python + Node). |
-| `app/` | The Mac app (Swift, GardenKit). |
-| `web/` | The web app (React + a small Node server). See [web/README.md](web/README.md). |
+| `web/` | **The app.** React + a small Hono server, run under pm2. See [web/README.md](web/README.md). |
 | `docs/` | Plant list from the Garden Planner, and reference renders. |
 
 ## Coordinates
@@ -38,37 +39,17 @@ node scripts/sun/cropshade.js          # how much a 6 ft crop in each bed shades
 
 The scripts were written in a scratch workspace, so some input and output paths (for example `../ground.npy`, `../frame.npy`, `dsm.json`) point at that layout. Adjust them to `data/` when you rerun them.
 
-## Data contract and Mac app
+## Data contract
 
-`data/` is the shared source for every client. `data/manifest.json` lists each file with its schema (`data/schema/`), size and SHA-256 under a `contractVersion`. Clients accept the same major version.
+`data/` is the shared source the web app reads. `data/manifest.json` lists each file with its schema (`data/schema/`), size and SHA-256 under a `contractVersion`.
 
-There are two clients, side by side, and both are in use:
-
-- **The Mac app** in `app/` reads `data/` through the `GardenKit` Swift package.
-- **The web app** in `web/` fetches `data/manifest.json` and the files it lists through its own server.
-
-Both read and write the season plan and the plant list in the same PostgREST database at api.elchert.net (the Mac app when its storage is set to the server in Settings), so an edit in one shows up in the other on its next load. The web app's setup, tests and Docker deploy are in [web/README.md](web/README.md).
+The web app fetches `data/manifest.json` and the files it lists through its own server, and reads and writes the season plan, plant list and trays in the PostgREST database at api.elchert.net. Setup, tests and running it under pm2 are in [web/README.md](web/README.md).
 
 ```bash
-scripts/app/sync_data.sh               # validate data/, rebuild the manifest, copy into the package
-cd app && swift test                   # GardenKit contract tests
-cd app && swift run GardenMac          # the Mac app (needs Xcode selected: sudo xcode-select -s /Applications/Xcode.app)
+python3 -I scripts/data/build_manifest.py   # validate data/ and rebuild the manifest
 ```
 
-Run `sync_data.sh` after any change under `data/`. The copy in `app/Sources/GardenKit/Resources/data` is generated and not committed. The build plan is in [docs/garden-app-plan.md](docs/garden-app-plan.md).
-
-### Building the Mac app
-
-The signed app (with icon, Settings and full-screen Present mode) builds from the Xcode project, which wraps the `app/` package:
-
-```bash
-xcodebuild -project app/MacApp/Garden.xcodeproj -scheme Garden -derivedDataPath app/.build/xcode -allowProvisioningUpdates build
-open app/.build/xcode/Build/Products/Debug/Garden.app
-```
-
-Or open `app/MacApp/Garden.xcodeproj` in Xcode and press ⌘R. Signing uses `app/MacApp/Signing.xcconfig`.
-
-**Where data lives.** By default the app reads and writes the files in `data/`. In Settings you can switch storage to the PostgREST server at api.elchert.net; the token is read from the Keychain item `garden-api`. Photo files always stay on this Mac in `media/photos/` (gitignored); `data/photos.json` indexes them.
+Run it after any change under `data/`. Photo files stay on this Mac in `media/photos/` (gitignored); `data/photos.json` indexes them.
 
 **One-time imports and helpers.**
 
@@ -78,10 +59,6 @@ Or open `app/MacApp/Garden.xcodeproj` in Xcode and press ⌘R. Signing uses `app
 | `psql "<owner connection>" -v schema=api -f db/002_seeds_journal_photos.sql` | Adds the seeds, journal and photos tables and functions to the server |
 | `python3 scripts/db/push_data.py --library` | Pushes seeds, journal and the photo index to the server |
 | `uv run --with numpy --with pillow --with pygltflib python scripts/scan/ortho.py` | Renders `docs/ortho_hi.webp`, the sharp plan underlay, from `scan/original/*.glb` |
-| `uv run --with usd-core --with numpy --with pygltflib --with pillow python scripts/scan/to_usdz.py` | Converts the original scan to `scan/original/garden_scan.usdz` for the 3D view |
-| `swift scripts/app/make_icon.swift` | Redraws the app icon at every size |
-
-**Debug switches** (environment variables): `GARDEN_STORE=files` forces local files, `GARDEN_FPS=1` shows frame rate in the 3D view, `GARDEN_TIMING=1` logs sun-field timings, and `GARDEN_WINDOW_SNAPSHOT=<path>` with `GARDEN_WINDOW_SIZE`, `GARDEN_SNAPSHOT_DELAY` and `GARDEN_APPEARANCE` saves a window screenshot and quits.
 
 ## Key findings
 

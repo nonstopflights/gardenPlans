@@ -11,7 +11,7 @@ the contract 1.3.0 library files:
 
 and adds the optional `seed` id to data/plants.json entries that clearly match one seed
 (nothing else in plants.json or planting.json changes). Afterwards gardenPlans is the
-home of this data; run scripts/app/sync_data.sh to refresh the manifest and the app copy.
+home of this data; run scripts/data/build_manifest.py to refresh the manifest.
 
     python3 -I scripts/import/import_garden_planner.py [--planner ~/Git/gardenPlanner] [--force]
 
@@ -105,7 +105,7 @@ def day(text):
 
 
 def dump_list(items: list[dict]) -> str:
-    """The data/ layout: one object per line (same as GardenKit's FileRepository)."""
+    """The data/ layout: one object per line (same as the web app reads)."""
     if not items:
         return "[]\n"
     lines = [json.dumps(i, ensure_ascii=False, separators=(", ", ": ")) for i in items]

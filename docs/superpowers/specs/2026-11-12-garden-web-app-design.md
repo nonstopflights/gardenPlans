@@ -41,7 +41,7 @@ browser (React SPA)  ──/api/rpc/*──▶  web server (Hono, Node 22)  ─�
   `app/Tests/GardenKitTests/Fixtures/sun.json` (the same fixture the Swift port was held to).
 - 3D: three.js 0.169 (the version `walk.template.html` already uses).
 - Tests: Vitest (unit + component), Playwright (end-to-end against a mock PostgREST).
-- Deploy: one Dockerfile; default host is the same home server as PostgREST. **Open decision.**
+- Deploy: runs on a Mac under pm2 (`web/ecosystem.config.cjs`).
 
 ## Features
 
@@ -129,6 +129,6 @@ theme file, not a rewrite. **Default if no choice is made: A.**
 
 ## Open decisions
 
-1. Hosting and domain (default: `garden.elchert.net` on the PostgREST home server, Docker).
+1. Hosting and domain (runs on a Mac under pm2; domain still open).
 2. Passphrase auth vs. putting the site behind an existing SSO/VPN (default: passphrase).
 3. Design direction (default: A).

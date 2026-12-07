@@ -13,9 +13,9 @@ interface Fixture {
   leaf: { doy: number; t: number }[]
 }
 
-const fx = readRepoJSON<Fixture>('app/Tests/GardenKitTests/Fixtures/sun.json')
+const fx = readRepoJSON<Fixture>('web/src/sun/sun.fixture.json')
 
-describe('solar engine against the Swift fixture', () => {
+describe('solar engine against the site/sun.js fixture', () => {
   it('has fixture entries', () => {
     expect(fx.positions.length).toBeGreaterThan(0)
     expect(fx.offsets.length).toBeGreaterThan(0)

@@ -87,9 +87,8 @@ export function localToUtcMs(y: number, m: number, d: number, hours: number): nu
 }
 
 /**
- * Sunrise, solar noon and sunset in local clock hours. Same method as SunEngine.day in
- * the Swift port: golden-section search for the highest altitude, then bisection for
- * the moments the upper limb meets the horizon.
+ * Sunrise, solar noon and sunset in local clock hours: golden-section
+ * search for the highest altitude, then bisection for the moments the upper limb meets the horizon.
  */
 export function dayTimes(
   y: number,
