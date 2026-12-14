@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { SEASONS, type Height, type Plant, type Season } from '../../data/types'
 import { plantLabel } from '../plan/plantLabel'
-import { PlantPhotoHeader } from '../../photos/PlantPhoto'
+
 
 const HEIGHTS: Height[] = ['tall', 'medium', 'short']
 
@@ -125,13 +125,6 @@ export function PlantEditor(props: {
   const { plant, bedIds, problems, disabled, onChange, onDuplicate, onDelete, isNew } = props
   const label = plantLabel(plant)
   const set = (patch: Partial<Plant>) => onChange({ ...plant, ...patch })
-  const root = useRef<HTMLElement>(null)
-
-  // Bring the editor into view when a plant is opened (on a phone it sits under the list).
-  useEffect(() => {
-    root.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
-  }, [plant.id])
-
   const mentions = (m: string) => m.includes(`id ${plant.id}`) || m.includes(`"${plant.id}"`)
   const idErrors = problems.filter(mentions)
   const nameErrors = isNew
@@ -142,11 +135,11 @@ export function PlantEditor(props: {
   const trayErrors = problems.filter(m => m === `${label}: tray must be 1 or more`)
 
   return (
-    <section className="card pad plant-editor" aria-label="Plant editor" ref={root}>
+    <section className="card pad plant-editor" aria-label="Plant editor">
       <div className="card-head">
         <h2>{isNew ? 'New plant' : label.trim() === '' ? 'Unnamed plant' : label}</h2>
       </div>
-      {!isNew && <PlantPhotoHeader plant={plant} title={label.trim() || plant.id} />}
+
       <div className="plant-form">
         <TextField label="Name" value={plant.name} disabled={disabled} errors={nameErrors} onCommit={name => set({ name })} />
         <TextField label="Variety" value={plant.variety} disabled={disabled} onCommit={variety => set({ variety })} />

@@ -26,6 +26,7 @@ export interface Bed {
 }
 
 export interface Plant {
+  activity?: import("./activity").Activity[]
   id: string
   name: string
   variety: string

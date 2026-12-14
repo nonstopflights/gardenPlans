@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en" data-type="software"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-type" content="software"><meta name="site-kind" content="software">
+<title>Garden · Seed and plant tracker</title>
+<style>
+/*THEME*/
+button{cursor:pointer}
+button.tab{background:none;border:0}
+.tab:disabled{cursor:default;background:none}
+.flex,.line,.plain,.link,.tools{display:flex;align-items:center;gap:8px}
+.line{justify-content:space-between}
+.plain,.link{border:0;background:none;padding:0;color:var(--accent);min-height:44px;font-weight:600;font-size:14px}
+.link:hover,.plain:hover{text-decoration:underline}
+.button:hover,.icon-button:hover{filter:brightness(.96)}
+h2{font-size:22px;margin:4px 0 8px;overflow-wrap:anywhere}
+h3{font-size:17px}
+p{margin:0;color:var(--muted);font-size:14px}
+.intro{margin-bottom:14px;flex-wrap:wrap;gap:10px}
+.intro h2{font-size:17px;margin:0 0 2px}
+.tools{margin-bottom:12px;gap:10px}
+.search{position:relative;flex:1;min-width:0}
+.search svg{position:absolute;left:12px;top:13px;color:var(--muted)}
+.search input{padding-left:38px}
+.tools select{width:auto;max-width:42%}
+#filters{margin-bottom:10px;display:flex;flex-wrap:wrap}
+#filters button{flex:auto;white-space:nowrap}
+.count{margin-left:5px;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+#filters select,.back{display:none}
+.list{container-type:inline-size}
+.row,.titles{display:grid;align-items:center;grid-template-columns:minmax(0,1.7fr) 1fr 1fr 18px;text-align:left;gap:8px;width:100%;padding:10px 8px}
+.row{border:0;border-top:1px solid var(--line);background:none;font-size:14px}
+.row:hover{background:var(--fill)}
+.row[aria-pressed=true]{background:var(--accent-soft)}
+.row>svg{color:var(--muted)}
+.name{overflow-wrap:anywhere;gap:12px}
+.name strong{font-weight:600}
+.row small,.stats small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.thumb,.cover{display:grid;place-items:center;overflow:hidden;background:var(--fill);color:var(--accent)}
+.thumb{width:44px;height:44px;border-radius:10px;flex:none}
+img{width:100%;height:100%;min-height:0;object-fit:cover}
+#detail{overflow:hidden}
+.cover{height:clamp(140px,21vh,210px)}
+aside{position:sticky;top:88px}
+.stats{display:flex;padding:14px 0;margin:16px 0 8px;border-block:1px solid var(--line)}
+.stats div{flex:1;text-align:center}
+.stats div+div{border-left:1px solid var(--line)}
+.stats strong{font-size:22px;font-variant-numeric:tabular-nums}
+.event{display:flex;gap:10px;font-size:14px;margin:8px 0;overflow-wrap:anywhere}
+time{min-width:50px;color:var(--muted)}
+.full{width:100%;margin-top:10px;justify-content:center}
+.empty{padding:24px 0}
+dialog{border:0;color:inherit;width:min(94%,420px)}
+dialog::backdrop{background:#0005}
+form label{margin:14px 0}
+[role=alert]{color:var(--danger)}
+@container (max-width:610px){
+ #filters button.extra{display:none}
+ #filters select{display:block;flex:none;width:30%;padding:0 4px;font-size:13px}
+ #filters button{padding:0 4px}
+}
+@container (max-width:440px){
+ .titles,.row>svg{display:none}
+ .row{grid-template-columns:1fr auto;gap:3px;padding:12px 5px}
+ .place{grid-column:1/-1;grid-row:2;padding-left:52px;font-size:12px;color:var(--muted)}
+ .place small{display:inline;font-size:12px}
+ .place small:before{content:" · "}
+ .name{gap:8px}
+ .intro button{width:100%}
+}
+@container (max-width:305px){
+ #filters button{font-size:12px}
+ #filters select{width:100%;min-height:44px;padding:0 10px}
+ .tools{flex-wrap:wrap}
+ .tools select,.search{min-width:100%}
+ .stats small{font-size:11px}
+}
+@media(max-width:1119px){
+ .plants-layout.editing{display:block}
+ aside{display:none}
+ .open aside{display:block;position:static;max-width:560px;margin:auto}
+ .open .list{display:none}
+ .back{display:flex;margin-bottom:6px}
+ .row[aria-pressed=true]{background:transparent}
+}
+@media(max-width:540px){
+ .tab{font-size:10px;min-width:0}
+ .tab-label{white-space:nowrap}
+ .stats small{font-size:12px}
+ .link{font-size:13px}
+}
+@media(max-width:360px){.tab{font-size:9px}.stats small{font-size:11px}}
+.short{display:none}@media(max-width:540px){.short{display:inline}.long{display:none}}</style>
+<div class="app">
+<div class="sidebar">
+<div class="brand"><span class="brand-mark"></span><span class="brand-text"><strong>Garden</strong><small>2027 plan</small></span></div>
+<nav class="tabs" aria-label="Screens"></nav>
+</div>
+<div class="main">
+<header class="topbar"><h1>Plants</h1><span class="pill">Sample data</span><button class="icon-button" id="reset" aria-label="Reset preview" title="Reset preview"></button></header>
+<main class="content"><div class="plants-layout editing">
+<section class="card pad list"><div class="line intro"></div>
+<div class="tools"><label class="search"><input class="input" id="query" type="search" placeholder="Find a variety" aria-label="Find a variety"></label><select class="input" id="group" aria-label="Filter list"></select></div>
+<div id="filters" class="segmented"></div><div id="rows"></div></section>
+<aside><button class="plain back"></button><div id="detail" class="card"></div></aside>
+</div></main></div></div>
+<dialog class="card pad"><form></form></dialog>
+<script>
+const {seeds,plants,beds,glyphs:i}=/*DATA*/
+const $=s=>document.querySelector(s), dialog=$('dialog'), form=$('form')
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const cap=s=>s[0].toUpperCase()+s.slice(1)
+const title=s=>cap(s.variety.trim()||s.name), crop=s=>s.variety.trim()?cap(s.name):cap(s.family||'Seed')
+const seed=id=>seeds.find(s=>s.id===id)
+const stages=['Planned','Sown','Sprouted','In bed'], stock={current:'On hand',want:'Wishlist',past:'Archived'}
+const date=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})
+const options=a=>a.map(x=>'<option>'+esc(x)+'</option>').join('')
+const runs=[], forSeed=id=>runs.filter(r=>r.seed===id)
+function add(p,n=0,up=0,failed=0,out=0){
+ const log=[]
+ if(n)log.push(['2027-03-12','Sowed '+n+' seeds'])
+ if(up||failed)log.push(['2027-03-21',up+' sprouted, '+failed+' failed'])
+ if(out)log.push(['2027-04-07','Moved '+out+' to bed '+p.bed])
+ runs.push({...p,n,up,failed,out,log,id:runs.length+1})
+}
+const order=[7,9,3,0,4,11,2,6,8,10,12,13,14,5,1]
+const examples=[[12,8,2],[8],[10,10,0,10],[6,5,1,5],[8,6],[6],[8,7,1]]
+order.forEach((x,j)=>add(plants[x],...examples[j]||[]))
+const stage=r=>r.out&&r.out===r.up&&r.n===r.up+r.failed?3:r.up?2:r.n?1:0
+const issue=r=>!r.n&&!r.seedsReady?'Check stock':r.n&&r.failed===r.n?'Sow again':r.failed&&stage(r)!==3?'Review losses':''
+let library=false, filter='All', selected=runs[0], visible=[], scroll=0
+const mobile=()=>matchMedia('(max-width:1119px)').matches
+$('.brand-mark').insertAdjacentHTML('afterbegin',i.Sprout)
+$('.search').insertAdjacentHTML('afterbegin',i.Search)
+$('#reset').insertAdjacentHTML('afterbegin',i.RotateCcw)
+$('#reset').onclick=()=>location.reload()
+$('.back').innerHTML=i.ArrowLeft+' Back to list'
+$('.back').onclick=()=>{document.body.classList.remove('open');window.scrollTo(0,scroll)}
+function view(lib,item,open=false){
+ library=lib;filter='All';selected=item;$('#query').value=''
+ $('#group').innerHTML=options(lib?['All families',...new Set(seeds.map(s=>s.family).filter(Boolean).sort().map(cap))]:['All beds',...beds])
+ $('h1').textContent=lib?'Seeds':'Plants'
+ const names=['Inbox','Plan and sun','Season','Plants','Seeds','Trays','Walkthrough']
+ $('nav').innerHTML=names.map((v,k)=>{
+   const active=k===(lib?4:3), enabled=k===3||k===4
+   const short=k===1?'Plan':k===6?'Walk':v
+   return `<button class="tab ${active?'active':''}" aria-label="${v}" ${active?'aria-current="page"':''} ${enabled?'onclick="view('+(k===4)+')"':'disabled title="Outside this preview"'}><span class="tab-icon">${i.nav[k]}</span><span class="tab-label">${v===short?v:'<span class="long">'+v+'</span><span class="short">'+short+'</span>'}</span></button>`
+ }).join('')
+ $('.intro').innerHTML=lib?`<div><h2>Seed library</h2><p>${seeds.length} varieties · ${seeds.filter(s=>s.status==='current').length} on hand</p></div>`:
+ `<div><h2>2027 plantings</h2><p>${runs.length} plantings across ${new Set(runs.map(r=>r.bed)).size} beds</p></div><button class="button primary" onclick="plan()">${i.Plus} Plan planting</button>`
+ scroll=0;document.body.classList.toggle('open',open)
+ render();window.scrollTo(0,0)
+}
+function photo(s){return s.img?`<img alt="" src="${s.img}">`:i.Sprout}
+function badge(k,label){return `<span class="stage-chip ${['','stage-sown','stage-sprouted','stage-sprouted'][k]}">${label}</span>`}
+function render(){
+ const q=$('#query').value.toLowerCase().trim(),g=$('#group')
+ const list=(library?seeds:runs).filter(r=>{
+ const s=library?r:seed(r.seed)
+ return (!g.selectedIndex||(library?cap(s.family||'Other'):r.bed)===g.value)&&[s.name,s.variety,s.family,r.bed].join(' ').toLowerCase().includes(q)})
+ const tabs=library?['All',...Object.values(stock)]:['All','Needs attention',...stages]
+ const match=(r,t)=>t==='All'||(library?stock[r.status]===t:t==='Needs attention'?!!issue(r):stages[stage(r)]===t)
+ $('#filters').innerHTML=tabs.map((t,j)=>`<button class="${j>(library?0:1)?'extra':''}" aria-pressed="${filter===t}" onclick="filter='${t}';render()">${t}<span class="count">${list.filter(r=>match(r,t)).length}</span></button>`).join('')
+ const menu=document.createElement('select')
+ menu.className='input'
+ menu.setAttribute('aria-label',library?'Packet status':'Growth stage')
+ menu.innerHTML='<option value="All">'+(library?'Status':'Stage')+'</option>'+options(tabs.slice(library?1:2))
+ menu.value=filter==='Needs attention'?'All':filter
+ menu.onchange=()=>{filter=menu.value;render()}
+ $('#filters').append(menu)
+ visible=list.filter(r=>match(r,filter))
+ if(!visible.includes(selected))selected=visible[0]
+ $('#rows').innerHTML=visible.length?`<div class="titles eyebrow"><span>Variety</span><span>${library?'Season plan':'Location'}</span><span>${library?'Packet':'Progress'}</span></div>`+visible.map((r,j)=>{
+ const s=library?r:seed(r.seed),k=library?({current:2,want:1,past:0})[s.status]:stage(r)
+ const place=library?(forSeed(s.id).length?forSeed(s.id).map(x=>'Bed '+x.bed).join(', '):'Unplanned'):`Bed ${r.bed}<small>${r.tray?'Tray '+r.tray:cap(r.season)}</small>`
+ const count=library?'':filter==='Needs attention'?issue(r):k===3?r.out+' planted':k===2?r.up+' of '+r.n+' up':k===1?r.failed===r.n?'All failed':r.n+' seeds':issue(r)||'Seeds ready'
+ return `<button class="row" aria-pressed="${r===selected}" onclick="pick(${j})"><span class="name flex"><span class="thumb">${photo(s)}</span><span><strong>${esc(title(s))}</strong><small>${esc(crop(s))}</small></span></span><span class="place">${place}</span><span>${badge(k,library?stock[s.status]:stages[k])}${count?'<small>'+count+'</small>':''}</span>${i.ChevronRight}</button>`
+ }).join(''):'<p class="empty">No matches. Try another filter or clear your search.</p>'
+ detail()
+}
+function pick(j){
+ selected=visible[j];scroll=window.scrollY
+ document.querySelectorAll('.row').forEach((el,x)=>el.setAttribute('aria-pressed',x===j))
+ detail()
+ if(mobile()){document.body.classList.add('open');window.scrollTo(0,0)}
+}
+function detail(){
+ const r=selected,d=$('#detail')
+ d.hidden=!r
+ if(!r)return
+ const s=library?r:seed(r.seed)
+ d.innerHTML=`<div class="cover">${photo(s)}</div><div class="pad"><div class="line"><div class="eyebrow">${esc(crop(s))}</div>${library?badge(0,stock[s.status]):badge(stage(r),stages[stage(r)])}</div><h2>${esc(title(s))}</h2>`+(library?
+ `<p>${esc(s.notes||'No packet notes yet.')}</p><br><h3>2027 plantings</h3>${forSeed(s.id).map(x=>`<button class="link" onclick="view(false,runs[${x.id-1}],true)">Bed ${x.bed} · ${cap(x.season)} · ${stages[stage(x)]}${i.ChevronRight}</button>`).join('')||'<p>No plantings yet.</p>'}<button class="button primary full" onclick="plan(selected)">${i.Plus} Plan a planting</button>`:
+ `<p class="flex">${i.MapPin} Bed ${r.bed} · ${cap(r.season)} 2027 ${r.tray?' · Tray '+r.tray:''}</p>
+ ${r.n?`<div class="stats">${[[r.n,'Sown'],[r.up,'Sprouted'],[r.n-r.up-r.failed,'Waiting'],[r.failed,'Failed']].map(([n,l])=>`<div><strong>${n}</strong><small>${l}</small></div>`).join('')}</div>`:'<br>'}
+ <div class="line"><h3>Activity</h3><button class="link" onclick="logEvent('Note')">${i.NotebookPen} Add note</button></div>
+ ${r.log.slice().reverse().map(([t,v])=>`<div class="event"><time>${date(t)}</time><span>${esc(v)}</span></div>`).join('')||'<p>'+(r.seedsReady?'Ready to sow.':'Confirm you have enough seeds for this planting.')+'</p>'}
+ ${actions(r)}<button class="link full" onclick="view(true,seed(selected.seed),true)">${i.Package} View packet and other plantings ${i.ChevronRight}</button>`)+ '</div>'
+}
+function actions(r){
+ const a=[]
+ if(!r.n)a.push(r.seedsReady?'Log sowing':'Confirm seeds ready')
+ else{
+ if(r.n>r.up+r.failed)a.push('Update germination')
+ if(r.up>r.out)a.push('Transplant')
+ if(!a.length||r.failed)a.push('Plan another sowing')
+ }
+ return a.map((v,j)=>`<button class="button full ${j?'':'primary'}" onclick="logEvent('${v}')">${v}${i.ChevronRight}</button>`).join('')
+}
+function show(name,fields,save){
+ form.innerHTML=`<div class="line"><h3>${name}</h3><button type="button" class="plain" aria-label="Close" onclick="dialog.close()">${i.X}</button></div>${fields}<p role="alert"></p><button class="button primary full">Save in preview</button>`
+ form.onsubmit=e=>{e.preventDefault();const error=save(Object.fromEntries(new FormData(form)));if(error)form.querySelector('[role=alert]').textContent=error;else dialog.close()}
+ dialog.showModal()
+}
+function plan(s){
+ show('Plan a planting',`<label class="field">Seed packet<select name="id">${seeds.map(x=>`<option value="${esc(x.id)}" ${x===s?'selected':''}>${esc(title(x))} · ${esc(crop(x))} (${stock[x.status]})</option>`).join('')}</select></label><label class="field">Bed<select name="bed">${options(beds)}</select></label><label class="field">Season<select name="season">${options(['Spring','Summer','Fall'])}</select></label><label class="field">Tray number (optional)<input name="tray" type="number" min="1"></label><label class="field">Enough seeds for this planting?<select name="ready">${options(['Check later','Yes'])}</select></label>`,f=>{
+ add({seed:f.id,bed:f.bed,season:f.season.toLowerCase(),tray:+f.tray,seedsReady:f.ready==='Yes'})
+ view(false,runs.at(-1),true)
+ })
+}
+function logEvent(type){
+ const r=selected
+ if(type==='Plan another sowing')return plan(seed(r.seed))
+ const number=(label,key,min,max,value='')=>`<label class="field">${label}<input type="number" required name="${key}" min="${min}" max="${max}" value="${value}"></label>`
+ const last=r.log.at(-1)?.[0]||'2027-01-01'
+ const fields={Note:'<label class="field">Observation<textarea required name="note"></textarea></label>',
+ 'Log sowing':number('Seeds sown','n',1,9999),
+ 'Confirm seeds ready':'<p>Do you have enough seeds for this planting?</p>',
+ 'Update germination':number('Total sprouted','up',r.up,r.n,r.up)+number('Total failed','failed',r.failed,r.n,r.failed),
+ Transplant:number('Plants moving to bed '+r.bed,'move',1,r.up-r.out)}
+ show(type,`<label class="field">Date<input type="date" required min="${last}" max="2027-12-31" name="date" value="${last>'2027-04-12'?last:'2027-04-12'}"></label>`+fields[type],f=>{
+ let msg
+ if(f.n){r.n=+f.n;msg='Sowed '+r.n+' seeds'}
+ else if(f.up){if(+f.up + +f.failed>r.n)return 'Sprouted and failed together cannot exceed '+r.n+'.'
+ r.up=+f.up;r.failed=+f.failed;msg=r.up+' sprouted, '+r.failed+' failed'}
+ else if(f.move){r.out+=+f.move;msg='Moved '+f.move+' to bed '+r.bed}
+ else if(type==='Note'){msg=f.note.trim();if(!msg)return 'Enter a note.'}
+ else{r.seedsReady=true;msg='Seeds ready'}
+ r.log.push([f.date,msg]);filter='All';render()
+ })
+}
+$('#query').oninput=render;$('#group').onchange=render
+view(false)
+</script></html>

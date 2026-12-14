@@ -184,6 +184,25 @@ describe('RPC proxy', () => {
     expect(calls[0].headers.get('content-type')).toBe('application/json')
   })
 
+  it('returns PostgREST errors for missing seed and tray functions without accepting a local save', async () => {
+    const error = JSON.stringify({ code: 'PGRST202' })
+    const app = createApp(env, fakeUpstream(() => new Response(error, { status: 404 })))
+    const cookie = cookieFor()
+    for (const kind of ['seeds', 'trays']) {
+      const read = await send(app, '/api/rpc/garden_' + kind, { headers: { cookie } })
+      const write = await send(app, '/api/rpc/save_' + kind, {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/json' },
+        body: '{"items":[]}',
+      })
+      for (const result of [read, write]) {
+        expect(result.res.status).toBe(404)
+        expect(result.body).toBe(error)
+      }
+    }
+    expect(calls).toHaveLength(4)
+  })
+
   it('forwards the seed and tray calls', async () => {
     const app = createApp(env, fakeUpstream())
     const cookie = cookieFor()

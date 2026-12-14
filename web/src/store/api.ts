@@ -1,3 +1,4 @@
+import { decodePlant, encodePlant } from '../data/activity'
 import type { Plant, Planting, Seed, Tray } from '../data/types'
 
 /** A failed call to the garden server. status 0 means the network failed or the answer was not JSON. */
@@ -63,13 +64,13 @@ export function createApi(fetchFn: typeof fetch = (...a) => fetch(...a)): Api {
   return {
     async getPlants() {
       const plants = await call(fetchFn, 'garden_plants')
-      return (plants ?? []) as Plant[]
+      return ((plants ?? []) as Plant[]).map(decodePlant)
     },
     async getPlanting(year) {
       return (await call(fetchFn, `garden_planting?year=${encodeURIComponent(year)}`)) as Planting | null
     },
     async savePlants(items) {
-      await post(fetchFn, 'save_plants', { items })
+      await post(fetchFn, 'save_plants', { items: items.map(encodePlant) })
     },
     async savePlanting(plan) {
       await post(fetchFn, 'save_planting', { plan })

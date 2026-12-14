@@ -1,3 +1,4 @@
+import { progress } from '../data/activity'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Photo, Plant, Seed } from '../data/types'
@@ -10,7 +11,7 @@ import {
   pickPhoto,
   seedForPlant,
   shortDate,
-  stageOf,
+
   usePhotoChoices,
   type Stage,
 } from './photos'
@@ -61,9 +62,9 @@ export function PlantCard(props: { seed: Seed | undefined; plant?: Plant; title:
   const { seed, plant, title, onChangePhoto } = props
   const seedId = plant?.seed ?? seed?.id
   const { photo, picked } = useSeedPhoto(seedId)
-  const trays = useGarden(s => s.trays)
+
   const journal = useGarden(s => s.static?.journal) ?? []
-  const status = stageOf(seedId, trays)
+  const status = plant && progress(plant)
   const note = lastNote(plant, seedId, journal)
   return (
     <div className="plant-card">
@@ -74,9 +75,9 @@ export function PlantCard(props: { seed: Seed | undefined; plant?: Plant; title:
       )}
       <div className="pc-title">
         <strong>{title}</strong>
-        {plant && <StageChip stage={status.stage} since={status.since} />}
+        {status && <span className="stage-chip">{status.stage}</span>}
       </div>
-      {plant ? <StageBar stage={status.stage} /> : <p className="pc-muted">In the season plan, not in your plant list.</p>}
+      {status ? status.stage === 'In bed' ? <p>{status.summary}</p> : <StageBar stage={status.stage} /> : <p className="pc-muted">In the season plan, not in your plant list.</p>}
       <p className="pc-muted">{note ? `Last note: ${note.text} · ${shortDate(note.date)}` : 'No journal notes yet'}</p>
       {seedId && (
         <div className="pc-foot">
@@ -254,7 +255,7 @@ export function PhotoPicker(props: { seedId: string; title: string; onClose: () 
 
 /** The editor's photo strip: a wide photo, whose choice it is, and Change photo (works without hover). */
 export function PlantPhotoHeader({ plant, title }: { plant: Plant; title: string }) {
-  const seeds = useGarden(s => s.static?.seeds) ?? []
+  const seeds = useGarden(s => s.seeds) ?? []
   const seedId = plant.seed ?? seedForPlant(plant, seeds)?.id
   const { photo, picked } = useSeedPhoto(seedId)
   const [picking, setPicking] = useState(false)

@@ -11,3 +11,7 @@ scan/original/
 scan/*.splat
 scan/*.ksplat
 scan/*.ply
+/.garden-private/
+
+# The standalone tracker preview embeds private local photos.
+/web/proto/tracker/index.html

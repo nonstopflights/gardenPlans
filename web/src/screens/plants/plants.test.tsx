@@ -150,3 +150,29 @@ describe('Plants', () => {
     expect((screen.getByRole('button', { name: 'Delete' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
+
+it('copies a chosen tray snapshot to one planting and leaves its next sowing empty', async () => {
+  const store = await loadedStore()
+  const user = userEvent.setup()
+  const plant = store.getState().plants[0]!
+  store.editTrays(() => [{
+    id: 'first', name: 'First', sown: '2026-03-01', rows: 1, cols: 3,
+    cells: [
+      { cell: 0, seed: plant.seed!, state: 'up' },
+      { cell: 1, seed: plant.seed!, state: 'failed' },
+      { cell: 2, seed: plant.seed!, state: 'sown' },
+    ],
+  }])
+  renderScreen(<Plants />, { store, route: '/plants' })
+  await user.click(screen.getByText('Use counts from a tray'))
+  await user.click(screen.getByRole('button', { name: 'Copy counts' }))
+  expect(store.getState().plants[0]?.activity?.[0]).toMatchObject({ sown: 3, up: 1, failed: 1 })
+  await user.click(screen.getByRole('button', { name: 'Add note' }))
+  await user.type(screen.getByLabelText('Observation'), 'First leaves')
+  await user.click(screen.getByRole('button', { name: 'Save activity' }))
+  expect(store.getState().plants[0]?.activity?.[1]).toMatchObject({ text: 'First leaves', up: 1 })
+  await user.click(screen.getByRole('button', { name: 'Plan another sowing' }))
+  await user.click(screen.getByRole('button', { name: 'Add to plants' }))
+  expect(store.getState().plants.at(-1)?.seed).toBe(plant.seed)
+  expect(store.getState().plants.at(-1)?.activity).toBeUndefined()
+})

@@ -1,6 +1,6 @@
 # Garden web app
 
-The garden in a browser: **Plan and sun**, **Season**, **Plants** and the 3D **Walkthrough**. This is the garden's main app and the source of truth for every screen. It reads `data/` and saves the season plan, plant list and trays to the PostgREST database. It runs on a Mac under pm2.
+The garden in a browser: **Plan and sun**, **Season**, **Plants** and the 3D **Walkthrough**. This is the garden's main app and the source of truth for every screen. It reads `data/` and saves the season plan, plant list, seed library and trays to the PostgREST database. It runs on a Mac under pm2.
 
 The app has two parts:
 
@@ -12,9 +12,21 @@ The browser only talks to the server. The server does four jobs:
 - serves the built app
 - serves `data/` and the scan (`scan/scene.json` and its WebP textures) under `/data/`
 - checks the sign-in cookie
-- forwards seven PostgREST calls, adding the API token: `garden_plants`, `garden_planting`, `garden_seeds`, `garden_trays`, `save_plants`, `save_planting` and `save_trays` (the tray calls need `db/003_trays.sql`)
+- forwards eight PostgREST calls, adding the API token: `garden_plants`, `garden_planting`, `garden_seeds`, `garden_trays`, `save_plants`, `save_planting`, `save_seeds` and `save_trays`
 
 The token never reaches the browser.
+
+## PostgreSQL setup
+
+The deployed app uses the `api` schema in the `garden` database. On a fresh database, apply the migrations as the database owner in order from the repository root.
+
+```sh
+psql -X -v ON_ERROR_STOP=1 -d garden -v schema=api -f db/001_garden.sql
+psql -X -v ON_ERROR_STOP=1 -d garden -v schema=api -f db/002_seeds_journal_photos.sql
+psql -X -v ON_ERROR_STOP=1 -d garden -v schema=api -f db/003_trays.sql
+```
+
+On an existing installation, back up the database and run only missing migrations. Reapplying 001 after 002 would revert the plant functions to versions that omit the seed ID. If a request returns `PGRST202`, check the database and schema PostgREST actually uses. Check for `api.garden_seeds()`, `api.save_seeds(jsonb)`, `api.garden_trays()` and `api.save_trays(jsonb)` before reloading the schema cache. Verify the returned records through both PostgREST and the signed-in web app.
 
 ## Environment
 
@@ -93,3 +105,9 @@ After pulling changes, run `npm run build` and `pm2 restart garden-web`. For dev
 The session cookie is marked `Secure` only when the request came over HTTPS (directly, or through a proxy that sends `X-Forwarded-Proto: https`), so signing in works both at `http://<LAN IP>:8787` and behind a TLS proxy.
 
 **Still open:** where this is hosted and under which domain. Nothing in the app assumes either.
+
+## Planting activity and the seed library
+
+Each plant ID identifies one sowing. The tracker saves dated counts and the optional packet ID with the existing plant RPC. The wire format appends a versioned JSON record to the notes column. The editor only shows the free text before it. Preserve the trailer when using external tools. Starting another sowing clears the activity. Tray counts are copied explicitly so another sowing of the same packet cannot change the first.
+
+The web server sends all seed and tray reads and writes to PostgREST. If those functions are missing, the app shows the bundled library and tray files in read-only mode. Apply the missing migrations before enabling edits. Avoid the whole-garden import script on an existing installation because it replaces live plants and plans.

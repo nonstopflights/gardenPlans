@@ -166,5 +166,6 @@ export function seedForPlant(plant: Pick<Plant, 'seed' | 'name' | 'variety'>, se
     const own = seeds.find(s => s.id === plant.seed)
     if (own) return own
   }
-  return seedsInText(`${plant.name} ${plant.variety}`, seeds)[0]
+  const exact = seeds.find(s => normalize(s.name) === normalize(plant.name) && normalize(s.variety) === normalize(plant.variety))
+  return exact ?? seedsInText(`${plant.name} ${plant.variety}`, seeds)[0]
 }
