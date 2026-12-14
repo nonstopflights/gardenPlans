@@ -1,6 +1,6 @@
-// Dumps reference values from site/sun.js so the web app's typed sun engine can be
-// checked against it. Usage: node scripts/sun/fixture.js > web/src/sun/sun.fixture.json
-const S = require('../../site/sun.js');
+// Dumps reference values from projects/site/sun.js so the web app's typed sun engine can be
+// checked against it. Usage: node scripts/sun/fixture.js > src/sun/sun.fixture.json
+const S = require('../../projects/site/sun.js');
 const lat = 39.93198, lon = -76.28046;
 
 // Sunrise/sunset: refracted centre altitude crosses -0.2666° (upper limb on the horizon).

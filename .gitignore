@@ -14,4 +14,12 @@ scan/*.ply
 /.garden-private/
 
 # The standalone tracker preview embeds private local photos.
-/web/proto/tracker/index.html
+/projects/proto/tracker/index.html
+
+# Web app configuration, builds and test output
+*.local
+*.log
+dist/
+dist-server/
+test-results/
+playwright-report/

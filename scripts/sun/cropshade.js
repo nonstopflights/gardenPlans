@@ -1,4 +1,4 @@
-const S=require('./sun.js'); const fs=require('fs');
+const S=require('../../projects/site/sun.js'); const fs=require('fs');
 const dsm=JSON.parse(fs.readFileSync('dsm.json'));
 const beds=JSON.parse(fs.readFileSync('beds.json'));
 const th=133*Math.PI/180, ue=[Math.sin(th),Math.cos(th)], ve=[Math.sin(th-Math.PI/2),Math.cos(th-Math.PI/2)];

@@ -25,7 +25,7 @@ Today one plant lives in five places: the seed library, the plant list, seed tra
 
 **Decided**
 
-- Web app only, in `web/` of the gardenPlans repo. The web app is the source of truth.
+- Web app only, at the root of the gardenPlans repo. The web app is the source of truth.
 - Adam decides what to grow. The app tracks; it does not recommend crops.
 - Capture runs on iPhone and Apple Watch through a Siri Shortcut.
 - An AI API key lives on the server, never in the browser or the Shortcut.
