@@ -26,9 +26,7 @@ export function SignIn({ auth, onSignedIn }: { auth: Auth; onSignedIn: () => voi
   return (
     <main className="signin">
       <form className="card signin-card" onSubmit={submit} noValidate>
-        <div className="signin-mark" aria-hidden="true">
-          <SproutMark />
-        </div>
+        <img src="/seed-packet.svg" width="44" height="44" alt="" />
         <h1>Garden</h1>
         <p className="muted">Willow Street plan for 2027</p>
         <label className="field">
@@ -55,15 +53,5 @@ export function SignIn({ auth, onSignedIn }: { auth: Auth; onSignedIn: () => voi
         </button>
       </form>
     </main>
-  )
-}
-
-export function SproutMark() {
-  return (
-    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 21v-9" />
-      <path d="M12 12c0-4 3-6 7-6 0 4-3 6-7 6Z" />
-      <path d="M12 14c0-3-2.5-5-6-5 0 3 2.5 5 6 5Z" />
-    </svg>
   )
 }

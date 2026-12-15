@@ -3,7 +3,6 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useGarden, useGardenStore } from '../store/useGarden'
 import { DemoDirector, START_DEMO } from '../demo/DemoDirector'
 import { SaveStatusPill } from './SaveStatus'
-import { SproutMark } from './SignIn'
 import { useInboxCount } from '../screens/Inbox'
 
 export const OFFLINE_BANNER = "Can't reach the garden server — showing the saved files"
@@ -65,9 +64,7 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
     <div className="app">
       <aside className="sidebar">
         <Link to="/" className="brand" aria-label="Garden home">
-          <span className="brand-mark" aria-hidden="true">
-            <SproutMark />
-          </span>
+          <img src="/seed-packet.svg" width="44" height="44" alt="" />
           <span className="brand-text">
             <strong>Garden</strong>
             <small>2027 plan</small>

@@ -214,17 +214,6 @@ textarea[aria-invalid='true'] {
   margin: -8px 0 4px;
 }
 
-.signin-mark,
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-
 /* ---------- shell ---------- */
 
 .app {
