@@ -41,7 +41,14 @@ export interface Plant {
   notes?: string
 }
 
-export type Slot = { crop: string; note?: string } | { resting: true; note?: string }
+/** A season board entry. Keep the written label even if its library record is removed. */
+export interface SeasonCrop {
+  label: string
+  seed?: string
+  plant?: string
+}
+
+export type Slot = { crop: string; note?: string; entries?: SeasonCrop[] } | { resting: true; note?: string }
 
 export interface BedPlan {
   id: string

@@ -34,6 +34,19 @@
       ],
       "properties": {
         "crop": { "type": "string", "description": "What grows, as written in the plan." },
+        "entries": {
+          "type": "array",
+          "description": "Ordered board entries, when explicitly assigned. Older plans use crop text alone.",
+          "items": {
+            "type": "object",
+            "required": ["label"],
+            "properties": {
+              "label": { "type": "string" },
+              "seed": { "type": "string" },
+              "plant": { "type": "string" }
+            }
+          }
+        },
         "resting": { "type": "boolean", "description": "True when the bed rests this season." },
         "note": { "type": "string", "description": "Why it rests, or how." }
       }

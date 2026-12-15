@@ -39,12 +39,12 @@ export function SlotEditor(props: {
   const [cropDraft, setCropDraft] = useState(crop)
   const [noteDraft, setNoteDraft] = useState(note)
   // The crop a resting cell goes back to when “Empty this season” is unticked.
-  const lastCrop = useRef(crop)
+  const lastCrop = useRef(slot && 'crop' in slot ? slot : { crop })
   if (seen !== slot) {
     setSeen(slot)
     setCropDraft(crop)
     setNoteDraft(note)
-    if (!resting) lastCrop.current = crop
+    if (slot && 'crop' in slot) lastCrop.current = slot
   }
 
   const cropField = useRef<HTMLInputElement>(null)
@@ -54,20 +54,22 @@ export function SlotEditor(props: {
 
   function commitCrop() {
     if (resting || cropDraft === crop) return
-    lastCrop.current = cropDraft
+    lastCrop.current = { crop: cropDraft }
     onChange(makeSlot(false, cropDraft, note))
   }
 
   function commitNote() {
     if (noteDraft === note) return
-    onChange(makeSlot(resting, crop, noteDraft))
+    const next = makeSlot(resting, crop, noteDraft)
+    onChange(slot && 'crop' in slot && slot.entries ? { ...next, entries: slot.entries } : next)
   }
 
   function toggleResting(on: boolean) {
     if (on) {
       onChange(makeSlot(true, '', noteDraft))
     } else {
-      onChange(makeSlot(false, lastCrop.current, noteDraft))
+      const next = makeSlot(false, lastCrop.current.crop, noteDraft)
+      onChange(lastCrop.current.entries ? { ...next, entries: lastCrop.current.entries } : next)
       requestAnimationFrame(() => cropField.current?.focus())
     }
   }

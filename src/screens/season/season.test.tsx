@@ -12,6 +12,8 @@ async function show(route = '/season') {
   const store = await loadedStore()
   const edit = vi.spyOn(store, 'editPlanting')
   renderScreen(<Season />, { store, route })
+  const toggle = screen.queryByRole('button', { name: 'Edit text' })
+  if (toggle) await userEvent.click(toggle)
   return { store, edit }
 }
 
@@ -107,6 +109,7 @@ describe('Season', () => {
     const store = await loadedStore(api)
     expect(store.getState().online).toBe(false)
     renderScreen(<Season />, { store, route: '/season' })
+    await userEvent.click(screen.getByRole('button', { name: 'Edit text' }))
     expect(crop('A1 spring crop').disabled).toBe(true)
     expect((screen.getByRole('checkbox', { name: 'A1 spring empty this season' }) as HTMLInputElement).disabled).toBe(true)
   })

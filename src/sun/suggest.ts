@@ -126,6 +126,12 @@ function itemFromToken(raw: string, group: string, fallback: Height, seeds: Seed
 /** The crops written into one season's slot, read from its free text. */
 export function slotItems(slot: Slot | undefined, bedHeight: Height, seeds: Seed[]): PlanItem[] {
   if (!slot || !('crop' in slot)) return []
+  if (slot.entries) return slot.entries.flatMap(entry => {
+    const seed = seeds.find(s => s.id === entry.seed)
+    if (seed) return [{ name: entry.label, family: seed.family, height: seed.height ?? bedHeight }]
+    const item = itemFromToken(entry.label, '', bedHeight, seeds)
+    return item ? [item] : []
+  })
   const items: PlanItem[] = []
   for (const part of slot.crop.split(';')) {
     const colon = part.indexOf(':')
@@ -144,7 +150,7 @@ export function planItems(plan: BedPlan | undefined, season: Season, seeds: Seed
   if (!plan) return []
   const slot = plan[season]
   const items = slotItems(slot, plan.height, seeds)
-  if (slot && 'crop' in slot && /\buntil\b/i.test(slot.crop) && season !== 'spring') {
+  if (slot && 'crop' in slot && !slot.entries && /\buntil\b/i.test(slot.crop) && season !== 'spring') {
     const before = planItems(plan, season === 'fall' ? 'summer' : 'spring', seeds)
     if (before.length > 0) return before
   }

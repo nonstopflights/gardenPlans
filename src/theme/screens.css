@@ -2469,3 +2469,137 @@
   .track-back {display:block;justify-self:start}
   .tracker .plant-table tr.current {background:transparent}
 }
+
+/* Season board uses the same card, field and button styles as the text editor. */
+.board-actions,
+.board-entries,
+.board-entry,
+.board-entry > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.board-actions,
+.board-entries {
+  flex-wrap: wrap;
+}
+
+.board-entry {
+  max-width: 100%;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--fill);
+  border: 1px solid var(--line);
+}
+
+.board-entry > button {
+  padding: 3px 5px;
+  min-height: 34px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.board-entry[draggable="true"],
+.board-entry[draggable="true"] > button {
+  cursor: grab;
+}
+
+.board-entry .pt-button img {
+  pointer-events: none;
+}
+
+.board-entry svg,
+.board-choices svg {
+  flex: none;
+}
+
+.board-entry:hover,
+.board-add:hover {
+  border-color: var(--ink);
+}
+
+.board-entries .board-add {
+  margin-left: auto;
+  padding: 0;
+  width: 44px;
+  border-style: dashed;
+}
+
+.board-over {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  border-radius: var(--radius-control);
+  background: var(--fill);
+}
+
+.board-dialog {
+  width: min(470px, 94vw);
+  color: var(--ink);
+  border: 0;
+  max-height: 90dvh;
+}
+
+.board-dialog[open] {
+  display: grid;
+  gap: 14px;
+}
+
+.board-dialog::backdrop {
+  background: rgb(0 0 0 / 30%);
+}
+
+.board-dialog .card-head {
+  margin: 0;
+}
+
+.board-choices {
+  overflow-y: auto;
+  max-height: 48dvh;
+  display: grid;
+  gap: 6px;
+  padding: 4px;
+}
+
+.board-choices .button {
+  justify-content: flex-start;
+  padding: 5px 10px;
+  text-align: left;
+  font-size: 14px;
+  gap: 10px;
+}
+
+.board-choices span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.board-choices img {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+@media (min-width: 901px) {
+  .season-table {
+    table-layout: fixed;
+  }
+
+  .season-table thead th:first-child {
+    width: 140px;
+  }
+
+  .season-table td:last-child .pt-pop {
+    left: auto;
+    right: 0;
+  }
+
+  .season-table .slot-row {
+    flex-wrap: wrap;
+  }
+}
